@@ -23,7 +23,8 @@ const setDefaults = (route: Route, item: RouteOperation): void => {
 };
 
 const registerApiRoute = (route: Route): void => {
-  if (!route.basePath) console.warn("Route needs a basePath attribute");
+  if (typeof route.basePath !== "string")
+    console.warn("Route needs a basePath attribute");
   if (!route.controller)
     console.warn("Route needs a controller", route.basePath);
   if (route.list) setDefaults(route, "list");
