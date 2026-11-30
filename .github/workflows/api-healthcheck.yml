@@ -34,7 +34,7 @@ jobs:
           fi
 
           # Expected values
-          expected='{"status":200,"dbStatus":"CONNECTED","cacheStatus":"CONNECTED","missingParameters":[]}'
+          expected='{"data":{"status":200,"dbStatus":"CONNECTED","cacheStatus":"CONNECTED","missingParameters":[]}}'
 
           # Validate JSON format
           if ! echo "$body" | jq -e . >/dev/null 2>&1; then
