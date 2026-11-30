@@ -2,6 +2,7 @@ import { createRequestHandler } from "@react-router/express";
 import type { Request } from "express";
 import express from "express";
 import "react-router";
+import "~/modules/annotations/annotations.api";
 import getRoutes from "~/modules/api/helpers/getApis";
 import "~/modules/api/v1.api";
 import "~/modules/app/app.api";

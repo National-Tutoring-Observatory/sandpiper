@@ -1,9 +1,12 @@
+import { useMutation } from "@tanstack/react-query";
 import cloneDeep from "lodash/cloneDeep";
 import find from "lodash/find";
 import findIndex from "lodash/findIndex";
 import remove from "lodash/remove";
 import { useEffect, useState } from "react";
-import { useFetcher, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useRevalidator } from "react-router";
+import { toast } from "sonner";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import type { Run, RunSession } from "~/modules/runs/runs.types";
 import RunSessionViewer from "../components/runSessionViewer";
 import getSessionVerificationChanges from "../helpers/getSessionVerificationChanges";
@@ -40,7 +43,7 @@ export default function RunSessionViewerContainer({
       nextContextCount: 0,
     });
 
-  const fetcher = useFetcher();
+  const revalidator = useRevalidator();
 
   const utteranceCount = sessionFile.transcript.length;
   const annotatedUtteranceCount = sessionFile.transcript.filter(
@@ -126,47 +129,63 @@ export default function RunSessionViewerContainer({
     }
   };
 
+  const submitAnnotationUpdate = ({
+    utteranceId,
+    annotationIndex,
+    data,
+  }: {
+    utteranceId: string;
+    annotationIndex: number;
+    data: Pick<Annotation, "markedAs" | "votingReason">;
+  }) =>
+    requestApi({
+      api: `/api/annotations/${run._id}/${session.sessionId}/${utteranceId}/${annotationIndex}`,
+      method: "PUT",
+      data,
+    });
+
+  const voteMutation = useMutation({
+    mutationFn: submitAnnotationUpdate,
+    onSuccess: () => revalidator.revalidate(),
+    onError: (error) => toast.error(error.message),
+  });
+
+  const reasonMutation = useMutation({
+    mutationFn: submitAnnotationUpdate,
+    onSuccess: () => revalidator.revalidate(),
+    onError: (error) => toast.error(error.message),
+  });
+
   const onDownVoteClicked = (utteranceId: string, annotationIndex: number) => {
-    fetcher.submit(
-      { markedAs: "DOWN_VOTED" },
-      {
-        action: `/api/annotations/${run._id}/${session.sessionId}/${utteranceId}/${annotationIndex}`,
-        method: "post",
-        encType: "application/json",
-      },
-    );
+    voteMutation.mutate({
+      utteranceId,
+      annotationIndex,
+      data: { markedAs: "DOWN_VOTED" },
+    });
   };
 
   const onUpVoteClicked = (utteranceId: string, annotationIndex: number) => {
-    fetcher.submit(
-      { markedAs: "UP_VOTED" },
-      {
-        action: `/api/annotations/${run._id}/${session.sessionId}/${utteranceId}/${annotationIndex}`,
-        method: "post",
-        encType: "application/json",
-      },
-    );
+    voteMutation.mutate({
+      utteranceId,
+      annotationIndex,
+      data: { markedAs: "UP_VOTED" },
+    });
   };
-
-  const reasonFetcher = useFetcher();
 
   const onSaveVotingReason = (
     utteranceId: string,
     annotationIndex: number,
     reason: string,
   ) => {
-    reasonFetcher.submit(
-      { votingReason: reason },
-      {
-        action: `/api/annotations/${run._id}/${session.sessionId}/${utteranceId}/${annotationIndex}`,
-        method: "post",
-        encType: "application/json",
-      },
-    );
+    reasonMutation.mutate({
+      utteranceId,
+      annotationIndex,
+      data: { votingReason: reason },
+    });
   };
 
-  const isVoting = fetcher.state !== "idle";
-  const isSavingReason = reasonFetcher.state !== "idle";
+  const isVoting = voteMutation.isPending;
+  const isSavingReason = reasonMutation.isPending;
 
   useEffect(() => {
     if (selectedUtteranceId) {
