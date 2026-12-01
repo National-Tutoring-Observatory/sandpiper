@@ -1,18 +1,24 @@
-import { useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
 import {
   data,
   redirect,
-  useFetcher,
   useLoaderData,
   useNavigate,
+  useRevalidator,
 } from "react-router";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
+import requestApi, {
+  type ApiRequestError,
+} from "~/modules/cache/helpers/requestApi";
 import { UserService } from "~/modules/users/user";
 import sessionStorage from "../../../../sessionStorage";
+import type { CompleteOnboardingInput } from "../authentication.types";
 import Onboarding from "../components/onboarding";
 import TermsAcceptance from "../components/termsAcceptance";
 import sanitizeReturnTo from "../helpers/sanitizeReturnTo";
 import type { Route } from "./+types/onboarding.route";
+
+type OnboardingResponse = { data: { redirectTo: string | null } };
 
 const VALID_ROLES = [
   "Researcher",
@@ -115,42 +121,48 @@ export function HydrateFallback() {
 
 export default function OnboardingRoute() {
   const { termsAccepted } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher();
   const navigate = useNavigate();
-  const isSubmitting = fetcher.state !== "idle";
+  const revalidator = useRevalidator();
 
-  useEffect(() => {
-    if (fetcher.state !== "idle") return;
-    if (!fetcher.data || !("success" in fetcher.data)) return;
-    const d = fetcher.data as { success: true; data?: { redirectTo: string } };
-    if (d.data?.redirectTo) {
-      navigate(d.data.redirectTo);
-    }
-  }, [fetcher.state, fetcher.data, navigate]);
+  const acceptTermsMutation = useMutation({
+    mutationFn: () =>
+      requestApi<OnboardingResponse>({
+        api: "/api/onboarding/terms",
+        method: "POST",
+      }),
+    onSuccess: ({ data }) =>
+      data.redirectTo ? navigate(data.redirectTo) : revalidator.revalidate(),
+  });
+
+  const completeOnboardingMutation = useMutation<
+    OnboardingResponse,
+    ApiRequestError,
+    CompleteOnboardingInput
+  >({
+    mutationFn: (formData) =>
+      requestApi<OnboardingResponse>({
+        api: "/api/onboarding",
+        method: "POST",
+        data: formData,
+      }),
+    onSuccess: ({ data }) => navigate(data.redirectTo ?? "/"),
+  });
+
+  const isSubmitting =
+    acceptTermsMutation.isPending || completeOnboardingMutation.isPending;
 
   const handleAcceptTerms = () => {
-    fetcher.submit(JSON.stringify({ intent: "ACCEPT_TERMS" }), {
-      method: "POST",
-      encType: "application/json",
-    });
+    acceptTermsMutation.mutate();
   };
 
-  const handleSubmit = (formData: {
-    institution: string;
-    userRole: string;
-    useCases: string[];
-    scholarshipInterest: boolean;
-  }) => {
-    fetcher.submit(
-      JSON.stringify({ intent: "COMPLETE_ONBOARDING", payload: formData }),
-      { method: "POST", encType: "application/json" },
-    );
+  const handleSubmit = (formData: CompleteOnboardingInput) => {
+    completeOnboardingMutation.mutate(formData);
   };
 
-  const errors =
-    fetcher.data && "errors" in fetcher.data
-      ? (fetcher.data.errors as Record<string, string>)
-      : undefined;
+  const { error } = completeOnboardingMutation;
+  const errors = error
+    ? { [error.code ?? "general"]: error.message }
+    : undefined;
 
   if (!termsAccepted) {
     return (

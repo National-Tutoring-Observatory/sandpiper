@@ -11,6 +11,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { useMutation } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Building2,
@@ -30,14 +31,8 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import { useContext, useEffect } from "react";
-import {
-  Link,
-  NavLink,
-  useFetcher,
-  useLocation,
-  useNavigate,
-} from "react-router";
+import { useContext } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import sandpiperLogo from "~/assets/sandpiper-logo.svg";
 import SidebarAccountMenu from "~/modules/app/components/sidebarAccountMenu";
 import SideBarHelpDropdown from "~/modules/app/components/sidebarHelpDropdown";
@@ -45,6 +40,7 @@ import getNavMode from "~/modules/app/helpers/getNavMode";
 import useActiveTeam from "~/modules/app/hooks/useActiveTeam";
 import { AuthenticationContext } from "~/modules/authentication/authentication.context";
 import { adminBillingUrl } from "~/modules/billing/helpers/billingUrls";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import FeatureFlag from "~/modules/featureFlags/components/flag";
 import { featureFlagsUrl } from "~/modules/featureFlags/helpers/featureFlagUrls";
 import { migrationsUrl } from "~/modules/migrations/helpers/migrationUrls";
@@ -107,25 +103,18 @@ export default function AppSidebar() {
   const navigate = useNavigate();
   const { activeTeamId, activeTeam, availableTeams, switchActiveTeam } =
     useActiveTeam();
-  const logoutFetcher = useFetcher();
+  const logoutMutation = useMutation({
+    mutationFn: () =>
+      requestApi({ api: "/api/authentication", method: "DELETE" }),
+    onSuccess: () => {
+      window.location.pathname = "/";
+    },
+  });
   const onCreateTeamClicked = useCreateTeam(switchActiveTeam);
   const mode = getNavMode(location.pathname);
 
-  useEffect(() => {
-    if (logoutFetcher.state === "loading") {
-      window.location.pathname = "/";
-    }
-  }, [logoutFetcher.state]);
-
   const onLogoutClicked = () => {
-    logoutFetcher.submit(
-      {},
-      {
-        action: `/api/authentication`,
-        method: "delete",
-        encType: "application/json",
-      },
-    );
+    logoutMutation.mutate();
   };
 
   const teamRole = activeTeamId

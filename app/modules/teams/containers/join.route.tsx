@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import find from "lodash/find";
 import {
   data,
@@ -6,10 +7,12 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router";
+import type { StartLoginInput } from "~/modules/authentication/authentication.types";
 import Signup from "~/modules/authentication/components/signup";
 import getSessionUser from "~/modules/authentication/helpers/getSessionUser";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import getInitialCreditsAmount from "~/modules/billing/helpers/getInitialCreditsAmount.server";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import sessionStorage from "../../../../sessionStorage";
 import JoinTeam from "../components/joinTeam";
 import getTeamInviteStatus from "../helpers/getTeamInviteStatus";
@@ -112,6 +115,17 @@ export default function JoinRoute({
   const fetcher = useFetcher();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const loginMutation = useMutation({
+    mutationFn: (data: StartLoginInput) =>
+      requestApi<{ data: { redirectTo: string } }>({
+        api: "/api/authentication",
+        method: "POST",
+        data,
+      }),
+    onSuccess: ({ data }) => {
+      window.location.href = data.redirectTo;
+    },
+  });
 
   const submitJoinTeam = () => {
     fetcher.submit(JSON.stringify({ intent: "JOIN_TEAM" }), {
@@ -121,14 +135,10 @@ export default function JoinRoute({
   };
 
   const onSignupWithGithubClicked = () => {
-    fetcher.submit(
-      { provider: "github", returnTo: `/join/${params.slug}` },
-      {
-        action: "/api/authentication",
-        method: "post",
-        encType: "application/json",
-      },
-    );
+    loginMutation.mutate({
+      provider: "github",
+      returnTo: `/join/${params.slug}`,
+    });
   };
 
   if (loaderData.isAuthenticated) {

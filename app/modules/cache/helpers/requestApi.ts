@@ -1,5 +1,7 @@
 import type { ApiMethod, ApiQuery } from "../cache.types";
 
+export type ApiRequestError = Error & { code?: string };
+
 function buildUrl(api: string, query: ApiQuery = {}) {
   const searchParams = new URLSearchParams(
     Object.entries(query)
@@ -29,9 +31,11 @@ export default async function requestApi<T>({
 
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(
+    const error: ApiRequestError = new Error(
       body?.error?.message ?? `Request failed with status ${response.status}`,
     );
+    error.code = body?.error?.code;
+    throw error;
   }
   return body as T;
 }
