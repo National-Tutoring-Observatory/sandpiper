@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ export default function useCreateTeam(
   switchActiveTeam: (id: string) => void,
 ): () => void {
   const fetcher = useFetcher<CreateTeamResponse>();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (fetcher.state !== "idle") return;
@@ -25,11 +27,12 @@ export default function useCreateTeam(
       fetcher.data.data
     ) {
       toast.success("Team created");
+      queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
       switchActiveTeam(fetcher.data.data._id);
     } else if (fetcher.data.errors) {
       toast.error(fetcher.data.errors.general || "Could not create team");
     }
-  }, [fetcher.state, fetcher.data, switchActiveTeam]);
+  }, [fetcher.state, fetcher.data, switchActiveTeam, queryClient]);
 
   const submit = (name: string) => {
     fetcher.submit(

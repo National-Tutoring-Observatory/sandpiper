@@ -47,7 +47,6 @@ const TERMS_EXEMPT_PATHS = [
   "/onboarding",
   "/privacy",
   "/auth/",
-  "/api/authentication",
   "/api/webhooks/",
   "/signup",
   "/invite/",

@@ -1,6 +1,9 @@
-import { redirect, useFetcher, useSearchParams } from "react-router";
+import { useMutation } from "@tanstack/react-query";
+import { redirect, useSearchParams } from "react-router";
 import getSessionUser from "~/modules/authentication/helpers/getSessionUser";
 import getInitialCreditsAmount from "~/modules/billing/helpers/getInitialCreditsAmount.server";
+import requestApi from "~/modules/cache/helpers/requestApi";
+import type { StartLoginInput } from "../authentication.types";
 import Signup from "../components/signup";
 import type { Route } from "./+types/signup.route";
 
@@ -15,19 +18,22 @@ export function HydrateFallback() {
 }
 
 export default function SignupRoute({ loaderData }: Route.ComponentProps) {
-  const fetcher = useFetcher();
+  const loginMutation = useMutation({
+    mutationFn: (data: StartLoginInput) =>
+      requestApi<{ data: { redirectTo: string } }>({
+        api: "/api/authentication",
+        method: "POST",
+        data,
+      }),
+    onSuccess: ({ data }) => {
+      window.location.href = data.redirectTo;
+    },
+  });
   const [searchParams] = useSearchParams();
-  const errorType = searchParams.get("error");
+  const errorType = loginMutation.error?.message ?? searchParams.get("error");
 
   const onSignupWithGithubClicked = () => {
-    fetcher.submit(
-      { provider: "github" },
-      {
-        action: "/api/authentication",
-        method: "post",
-        encType: "application/json",
-      },
-    );
+    loginMutation.mutate({ provider: "github" });
   };
 
   return (

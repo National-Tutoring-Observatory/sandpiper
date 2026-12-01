@@ -1,17 +1,11 @@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { SkipLink } from "@/components/ui/skipLink";
-import get from "lodash/get";
 import { LoaderPinwheel } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import {
-  Navigate,
-  Outlet,
-  useFetcher,
-  useLocation,
-  useMatch,
-} from "react-router";
+import { Navigate, Outlet, useLocation, useMatch } from "react-router";
 import AppSidebar from "~/modules/app/components/appSidebar";
 import { AuthenticationContext } from "~/modules/authentication/authentication.context";
+import useCache from "~/modules/cache/hooks/useCache";
 import { connectSockets } from "~/modules/sockets/sockets";
 import MaintenanceBanner from "~/modules/systemSettings/components/maintenanceBanner";
 import type { User } from "~/modules/users/users.types";
@@ -22,7 +16,7 @@ export default function AuthenticationContainer({
 }: {
   children: ReactNode;
 }) {
-  const authenticationFetcher = useFetcher();
+  const authenticationCache = useCache({ api: "/api/authentication" });
   const isHomeRoute = useMatch("/");
   const isInviteRoute = useMatch("/invite/:id");
   const isJoinRoute = useMatch("/join/:slug");
@@ -33,20 +27,11 @@ export default function AuthenticationContainer({
   const MIN_FETCH_INTERVAL = 1 * 60 * 1000;
   const prevAuthRef = useRef<User | null>(null);
   const location = useLocation();
-  const isFetching = !authenticationFetcher.data;
-  const authentication: User | null = get(
-    authenticationFetcher,
-    "data.authentication.data",
-    null,
-  );
+  const isFetching = authenticationCache.isPending;
+  const authentication: User | null = authenticationCache.data ?? null;
 
   useEffect(() => {
-    authenticationFetcher.load(`/api/authentication`);
-  }, []);
-
-  useEffect(() => {
-    if (!authenticationFetcher.data || authenticationFetcher.state !== "idle")
-      return;
+    if (authenticationCache.isPending || authenticationCache.isFetching) return;
 
     if (authentication) {
       prevAuthRef.current = authentication;
@@ -54,17 +39,17 @@ export default function AuthenticationContainer({
     } else if (prevAuthRef.current) {
       window.location.reload();
     }
-  }, [authenticationFetcher.state]);
+  }, [authenticationCache.isFetching]);
 
-  // reload authentication on client-side navigation so server-side loader
+  // reload authentication on client-side navigation so the server
   // updates `lastActivity` and keeps the session alive while browsing.
   // Rate-limit requests to avoid excessive backend calls
   useEffect(() => {
-    if (!authenticationFetcher.data) return;
+    if (authenticationCache.isPending) return;
     const now = Date.now();
     if (now - (lastFetchRef.current || 0) > MIN_FETCH_INTERVAL) {
       lastFetchRef.current = now;
-      authenticationFetcher.load(`/api/authentication`);
+      authenticationCache.fetch();
     }
   }, [location.pathname]);
 
