@@ -138,6 +138,8 @@ describe("POST /authentication", () => {
       "https://github.com/login/oauth/authorize",
     );
     expect(response.cookies).toContain("github=state; Path=/");
+    const session = await readSession(response.cookies);
+    expect(session.get("returnTo")).toBeUndefined();
   });
 
   it("stores a safe returnTo on the session", async () => {
