@@ -1,5 +1,6 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import find from "lodash/find";
+import { useEffect } from "react";
 import {
   data,
   redirect,
@@ -115,6 +116,7 @@ export default function JoinRoute({
   const fetcher = useFetcher();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const loginMutation = useMutation({
     mutationFn: (data: StartLoginInput) =>
       requestApi<{ data: { redirectTo: string } }>({
@@ -126,6 +128,12 @@ export default function JoinRoute({
       window.location.href = data.redirectTo;
     },
   });
+
+  useEffect(() => {
+    if (fetcher.state === "loading") {
+      queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
+    }
+  }, [fetcher.state, queryClient]);
 
   const submitJoinTeam = () => {
     fetcher.submit(JSON.stringify({ intent: "JOIN_TEAM" }), {
@@ -158,7 +166,7 @@ export default function JoinRoute({
     <Signup
       onSignupWithGithubClicked={onSignupWithGithubClicked}
       initialCredits={loaderData.initialCredits}
-      errorType={searchParams.get("error")}
+      errorType={loginMutation.error?.message ?? searchParams.get("error")}
       title="National Tutoring Observatory"
       description="You've been invited to the National Tutoring Observatory annotation tool."
       showCredits={false}

@@ -30,7 +30,7 @@ export default function SignupRoute({ loaderData }: Route.ComponentProps) {
     },
   });
   const [searchParams] = useSearchParams();
-  const errorType = searchParams.get("error");
+  const errorType = loginMutation.error?.message ?? searchParams.get("error");
 
   const onSignupWithGithubClicked = () => {
     loginMutation.mutate({ provider: "github" });

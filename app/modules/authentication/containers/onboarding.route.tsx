@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   redirect,
   useLoaderData,
@@ -30,6 +30,7 @@ export default function OnboardingRoute() {
   const { termsAccepted } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const queryClient = useQueryClient();
 
   const acceptTermsMutation = useMutation({
     mutationFn: () =>
@@ -52,7 +53,12 @@ export default function OnboardingRoute() {
         method: "POST",
         data: formData,
       }),
-    onSuccess: ({ data }) => navigate(data.redirectTo ?? "/"),
+    onSuccess: async ({ data }) => {
+      await queryClient.invalidateQueries({
+        queryKey: ["/api/authentication"],
+      });
+      navigate(data.redirectTo ?? "/");
+    },
   });
 
   const isSubmitting =
