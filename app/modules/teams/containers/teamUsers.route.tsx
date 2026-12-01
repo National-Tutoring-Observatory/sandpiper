@@ -1,4 +1,5 @@
 import type { FiltersValues } from "@/components/ui/filters";
+import { useQueryClient } from "@tanstack/react-query";
 import find from "lodash/find";
 import { useContext } from "react";
 import {
@@ -130,6 +131,9 @@ export default function TeamUsersRoute() {
   const ctx = useOutletContext<{ team: Team }>();
   const submit = useSubmit();
   const user = useContext(AuthenticationContext) as User;
+  const queryClient = useQueryClient();
+  const refreshUser = () =>
+    queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
 
   const {
     searchValue,
@@ -167,7 +171,7 @@ export default function TeamUsersRoute() {
         payload: { reason, option },
       }),
       { method: "PUT", encType: "application/json" },
-    );
+    ).then(refreshUser);
   };
 
   const onAddSuperAdminToTeamButtonClicked = () => {
@@ -198,7 +202,7 @@ export default function TeamUsersRoute() {
         payload: { userId: targetUser._id, role: newRole },
       }),
       { method: "PUT", encType: "application/json" },
-    );
+    ).then(refreshUser);
   };
 
   const onRemoveUserFromTeamClicked = (userId: string) => {
@@ -211,7 +215,7 @@ export default function TeamUsersRoute() {
               payload: { userId },
             }),
             { method: "PUT", encType: "application/json" },
-          );
+          ).then(refreshUser);
         }}
       />,
     );

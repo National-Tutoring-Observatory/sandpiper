@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { data, redirect, useFetcher } from "react-router";
 import { toast } from "sonner";
@@ -126,6 +127,9 @@ export default function FeatureFlagRoute({
 }) {
   const { featureFlag, users } = loaderData;
   const fetcher = useFetcher();
+  const queryClient = useQueryClient();
+  const refreshUser = () =>
+    queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data) {
@@ -163,13 +167,15 @@ export default function FeatureFlagRoute({
   };
 
   const submitAddUsers = (userIds: string[]) => {
-    fetcher.submit(
-      JSON.stringify({
-        intent: "ADD_USERS_TO_FEATURE_FLAG",
-        payload: { userIds },
-      }),
-      { method: "PUT", encType: "application/json" },
-    );
+    fetcher
+      .submit(
+        JSON.stringify({
+          intent: "ADD_USERS_TO_FEATURE_FLAG",
+          payload: { userIds },
+        }),
+        { method: "PUT", encType: "application/json" },
+      )
+      .then(refreshUser);
   };
 
   const openConfirmRemoveUserDialog = (userId: string) => {
@@ -181,13 +187,15 @@ export default function FeatureFlagRoute({
   };
 
   const submitRemoveUserFromFeatureFlag = (userId: string) => {
-    fetcher.submit(
-      JSON.stringify({
-        intent: "REMOVE_USER_FROM_FEATURE_FLAG",
-        payload: { userId },
-      }),
-      { method: "PUT", encType: "application/json" },
-    );
+    fetcher
+      .submit(
+        JSON.stringify({
+          intent: "REMOVE_USER_FROM_FEATURE_FLAG",
+          payload: { userId },
+        }),
+        { method: "PUT", encType: "application/json" },
+      )
+      .then(refreshUser);
   };
 
   const openDeleteFeatureFlagDialog = () => {
