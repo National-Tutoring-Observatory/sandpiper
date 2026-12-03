@@ -1,11 +1,9 @@
 import { redirect } from "react-router";
-import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
-import getQueryParamsFromRequest from "~/modules/app/helpers/getQueryParamsFromRequest.server";
 import { useSearchQueryParams } from "~/modules/app/hooks/useSearchQueryParams";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import { userIsSuperAdmin } from "~/modules/authorization/helpers/superAdmin";
+import useCache from "~/modules/cache/hooks/useCache";
 import ActiveUsersTable from "../components/activeUsers";
-import { TeamBillingService } from "../teamBilling";
 
 import type { Route } from "./+types/activeUsers.route";
 
@@ -16,37 +14,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     return redirect("/");
   }
 
-  const queryParams = getQueryParamsFromRequest(request, {
-    searchValue: "",
-    currentPage: 1,
-    sort: "-totalBilledCosts",
-    filters: { minSpend: "5" },
-  });
-
-  const query = buildQueryFromParams({
-    match: {},
-    queryParams,
-    searchableFields: [],
-    sortableFields: ["totalBilledCosts"],
-    filterableFields: [
-      {
-        minSpend: (value: string) => {
-          const amount = Number(value);
-          if (isNaN(amount) || amount <= 0) return null;
-          return { totalBilledCosts: { $gt: amount } };
-        },
-      },
-    ],
-  });
-
-  const activeUsers = await TeamBillingService.paginateActiveTeams(query);
-
-  return { activeUsers };
+  return {};
 }
 
-export default function ActiveUsersRoute({ loaderData }: Route.ComponentProps) {
-  const { activeUsers } = loaderData ?? {};
-
+export default function ActiveUsersRoute() {
   const {
     currentPage,
     setCurrentPage,
@@ -62,14 +33,24 @@ export default function ActiveUsersRoute({ loaderData }: Route.ComponentProps) {
     filters: { minSpend: "5" },
   });
 
+  const minSpend =
+    typeof filtersValues.minSpend === "string"
+      ? filtersValues.minSpend
+      : undefined;
+
+  const activeTeams = useCache({
+    api: "/api/billing/active-teams",
+    query: { currentPage, sort: sortValue || undefined, minSpend },
+  });
+
   return (
     <ActiveUsersTable
-      rows={activeUsers?.data ?? []}
-      totalPages={activeUsers?.totalPages ?? 1}
+      rows={activeTeams.data ?? []}
+      totalPages={activeTeams.totalPages ?? 1}
       currentPage={currentPage}
       sortValue={sortValue}
       filtersValues={filtersValues}
-      isSyncing={isSyncing}
+      isSyncing={isSyncing || activeTeams.isFetching}
       onPaginationChanged={setCurrentPage}
       onSortValueChanged={setSortValue}
       onFiltersValueChanged={setFiltersValues}

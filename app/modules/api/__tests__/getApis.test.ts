@@ -177,6 +177,26 @@ describe("getApis", () => {
     expect(create).toHaveBeenCalled();
   });
 
+  it("passes the unparsed body when hasRawBody is set", async () => {
+    const create = vi.fn<ControllerMethod>(async (_args, { req }) => ({
+      data: req.body,
+    }));
+    registerApi({
+      basePath: "/things",
+      controller: { create },
+      create: { hasRawBody: true },
+    });
+    const baseUrl = await startApp();
+
+    const raw = '{"name": "Alice"}';
+    const res = await fetch(`${baseUrl}/api/things`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: raw,
+    });
+    expect(await res.json()).toEqual({ data: raw });
+  });
+
   it("runs route middleware before the controller", async () => {
     const block: RequestHandler = (_req, res) => {
       res.status(401).json({ blocked: true });

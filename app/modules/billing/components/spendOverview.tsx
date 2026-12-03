@@ -56,7 +56,9 @@ export default function SpendOverview({
         <button
           className="text-muted-foreground hover:text-foreground text-body flex items-center gap-1.5"
           onClick={() => {
-            triggerDownload(`/api/exportSpendOverview?period=${period}`);
+            triggerDownload(
+              `/api/billing/spend-overview/export?period=${period}`,
+            );
           }}
         >
           <Download className="h-4 w-4" />

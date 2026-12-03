@@ -1,3 +1,7 @@
+import type { RunDefinition } from "~/modules/runSets/runSets.types";
+import type { SpendGranularity } from "./billingAnalytics.types";
+import type { SpendPeriod } from "./components/spendOverview";
+
 export interface BillingPlan {
   _id: string;
   name: string;
@@ -97,3 +101,52 @@ export interface BillingPeriodReport {
   closingBalance: number;
   closedAt: Date | string;
 }
+
+export type CostEstimateInput = {
+  projectId: string;
+  sessionIds: string[];
+  definitions: RunDefinition[];
+  shouldRunVerification?: boolean;
+};
+
+export type SpendOverviewInput = {
+  period?: SpendPeriod;
+};
+
+export type ActiveTeamsInput = {
+  currentPage?: number;
+  sort?: string;
+  minSpend?: number;
+};
+
+export type TeamBillingInput = {
+  teamId: string;
+  creditsCurrentPage?: number;
+  creditsSearchValue?: string;
+  creditsSort?: string;
+  userCostsCurrentPage?: number;
+  userCostsSort?: string;
+  spendGranularity?: SpendGranularity;
+};
+
+export type AddTeamCreditsInput = {
+  teamId: string;
+  amount: number;
+  note?: string;
+  idempotencyKey: string;
+};
+
+export type SetTeamBillingUserInput = {
+  teamId: string;
+  userId: string;
+};
+
+export type AssignTeamBillingPlanInput = {
+  teamId: string;
+  planId: string;
+};
+
+export type StartTeamTopUpInput = {
+  teamId: string;
+  amount: number;
+};

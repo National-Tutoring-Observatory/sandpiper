@@ -1,10 +1,12 @@
+import { useMutation } from "@tanstack/react-query";
 import debounce from "lodash/debounce.js";
-import { useEffect, useMemo } from "react";
-import { useFetcher } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import type {
   EstimationResult,
   RunDefinition,
 } from "~/modules/runSets/runSets.types";
+import type { CostEstimateInput } from "../billing.types";
 
 const DEBOUNCE_MS = 300;
 
@@ -21,16 +23,24 @@ interface UseEstimateCostResult {
   isEstimating: boolean;
 }
 
+type CostEstimate = EstimationResult & { balance: number };
+
 const EMPTY: EstimationResult = { estimatedCost: 0, estimatedTimeSeconds: 0 };
 
 export default function useEstimateCost(
   input: UseEstimateCostInput,
 ): UseEstimateCostResult {
-  const fetcher = useFetcher<{
-    estimatedCost: number;
-    estimatedTimeSeconds: number;
-    balance: number;
-  }>();
+  const [costEstimate, setCostEstimate] = useState<CostEstimate | null>(null);
+
+  const estimateMutation = useMutation({
+    mutationFn: (data: CostEstimateInput) =>
+      requestApi<{ data: CostEstimate }>({
+        api: "/api/billing/cost-estimates",
+        method: "POST",
+        data,
+      }),
+  });
+  const { mutate } = estimateMutation;
 
   const hasInputs = input.definitions.length > 0 && input.sessionIds.length > 0;
 
@@ -55,45 +65,40 @@ export default function useEstimateCost(
 
   const submitEstimate = useMemo(
     () =>
-      debounce((payload: string, fetcherSubmit: typeof fetcher.submit) => {
-        fetcherSubmit(
-          JSON.stringify({
-            intent: "ESTIMATE_COST",
-            payload: JSON.parse(payload),
-          }),
-          {
-            method: "POST",
-            action: "/api/estimateCost",
-            encType: "application/json",
-          },
-        );
+      debounce((payload: string) => {
+        // Callbacks passed to mutate only fire for the latest call, so a slow
+        // earlier estimate can't overwrite a newer one.
+        mutate(JSON.parse(payload), {
+          onSuccess: ({ data }) => setCostEstimate(data),
+        });
       }, DEBOUNCE_MS),
-    [],
+    [mutate],
   );
 
   useEffect(() => {
     if (!serialized) return;
-    submitEstimate(serialized, fetcher.submit);
+    submitEstimate(serialized);
     return () => submitEstimate.cancel();
-  }, [serialized, submitEstimate, fetcher.submit]);
+  }, [serialized, submitEstimate]);
 
   const estimation = useMemo(
     () =>
-      fetcher.data
+      costEstimate
         ? {
-            estimatedCost: fetcher.data.estimatedCost,
-            estimatedTimeSeconds: fetcher.data.estimatedTimeSeconds,
+            estimatedCost: costEstimate.estimatedCost,
+            estimatedTimeSeconds: costEstimate.estimatedTimeSeconds,
           }
         : EMPTY,
-    [fetcher.data],
+    [costEstimate],
   );
 
   if (!hasInputs) {
     return { estimation: EMPTY, balance: 0, isEstimating: false };
   }
 
-  const balance = fetcher.data?.balance ?? 0;
-  const isEstimating = fetcher.state !== "idle";
-
-  return { estimation, balance, isEstimating };
+  return {
+    estimation,
+    balance: costEstimate?.balance ?? 0,
+    isEstimating: estimateMutation.isPending,
+  };
 }

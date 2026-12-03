@@ -20,6 +20,7 @@ export interface RouteItemConfig {
   middleware?: RequestHandler[];
   props?: Record<string, unknown>;
   hasCors?: boolean;
+  hasRawBody?: boolean;
   shouldSkipValidation?: boolean;
   shouldSkipRateLimit?: boolean;
   rateLimit?: number;

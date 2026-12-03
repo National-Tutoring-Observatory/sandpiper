@@ -66,9 +66,14 @@ export default function ActiveUsersTable({
         getItemActions={() => []}
         onActionClicked={(action) => {
           if (action === "EXPORT_CSV") {
-            const params = new URLSearchParams(window.location.search);
-            params.delete("currentPage");
-            triggerDownload(`/api/exportActiveUsers?${params.toString()}`);
+            const params = new URLSearchParams();
+            if (sortValue) params.set("sort", sortValue);
+            if (typeof filtersValues?.minSpend === "string") {
+              params.set("minSpend", filtersValues.minSpend);
+            }
+            triggerDownload(
+              `/api/billing/active-teams/export?${params.toString()}`,
+            );
           }
         }}
         onItemActionClicked={() => {}}
