@@ -1,17 +1,17 @@
 import { PageHeader, PageHeaderLeft } from "@/components/ui/pageHeader";
-import { useEffect, useMemo, useState } from "react";
-import {
-  data,
-  redirect,
-  useActionData,
-  useLoaderData,
-  useNavigate,
-  useSubmit,
-} from "react-router";
+import { useMutation } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { data, redirect, useLoaderData, useNavigate } from "react-router";
+import { toast } from "sonner";
 import Breadcrumbs from "~/modules/app/components/breadcrumbs";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import EvaluationCreate from "~/modules/evaluations/components/evaluationCreate";
 import { EvaluationService } from "~/modules/evaluations/evaluation";
+import type {
+  CreateEvaluationInput,
+  Evaluation,
+} from "~/modules/evaluations/evaluations.types";
 import getAnnotationSchemaFieldCounts from "~/modules/evaluations/helpers/getAnnotationSchemaFieldCounts";
 import getEvaluationCompatibleRuns from "~/modules/evaluations/helpers/getEvaluationCompatibleRuns";
 import getRunDisabledReason from "~/modules/evaluations/helpers/getRunDisabledReason";
@@ -195,29 +195,28 @@ export default function EvaluationCreateRoute({
   params,
 }: Route.ComponentProps) {
   const { project, runSet, runs } = useLoaderData<typeof loader>();
-  const actionData = useActionData();
   const navigate = useNavigate();
-  const submit = useSubmit();
   const [name, setName] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [baseRun, setBaseRun] = useState<string | null>(null);
   const [selectedRuns, setSelectedRuns] = useState<string[]>([]);
   const [selectedAnnotationFields, setSelectedAnnotationFields] = useState<
     string[]
   >([]);
 
-  useEffect(() => {
-    if (actionData?.intent === "CREATE_EVALUATION") {
+  const createEvaluationMutation = useMutation({
+    mutationFn: (data: Omit<CreateEvaluationInput, "projectId" | "runSetId">) =>
+      requestApi<{ data: Evaluation }>({
+        api: `/api/projects/${project._id}/run-sets/${runSet._id}/evaluations`,
+        method: "POST",
+        data,
+      }),
+    onSuccess: ({ data }) =>
       navigate(
-        projectEvaluationUrl(
-          params.teamId,
-          actionData.data.projectId,
-          actionData.data.runSetId,
-          actionData.data.evaluationId,
-        ),
-      );
-    }
-  }, [actionData, navigate, params.teamId]);
+        projectEvaluationUrl(params.teamId, project._id, runSet._id, data._id),
+      ),
+    onError: (error) => toast.error(error.message),
+  });
+  const isSubmitting = createEvaluationMutation.isPending;
 
   const compatibleRuns = useMemo(
     () => getEvaluationCompatibleRuns(runs, baseRun),
@@ -276,15 +275,14 @@ export default function EvaluationCreateRoute({
     { text: "Create Evaluation" },
   ];
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    submit(
-      JSON.stringify({
-        intent: "CREATE_EVALUATION",
-        payload: { name, baseRun, selectedRuns, selectedAnnotationFields },
-      }),
-      { method: "POST", encType: "application/json" },
-    );
+  const handleSubmit = () => {
+    if (!baseRun) return;
+    createEvaluationMutation.mutate({
+      name,
+      baseRun,
+      selectedRuns,
+      selectedAnnotationFields,
+    });
   };
 
   const handleCancel = () => {

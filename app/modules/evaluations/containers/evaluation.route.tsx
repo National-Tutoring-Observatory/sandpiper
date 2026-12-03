@@ -1,20 +1,18 @@
+import { useMutation } from "@tanstack/react-query";
 import has from "lodash/has";
 import throttle from "lodash/throttle";
 import { useEffect, useState } from "react";
-import {
-  data,
-  redirect,
-  useFetcher,
-  useLoaderData,
-  useRevalidator,
-} from "react-router";
+import { data, redirect, useLoaderData } from "react-router";
 import { toast } from "sonner";
 import useHandleSockets from "~/modules/app/hooks/useHandleSockets";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
+import requestApi from "~/modules/cache/helpers/requestApi";
+import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
 import Evaluation from "~/modules/evaluations/components/evaluation";
 import AdjudicationDialogContainer from "~/modules/evaluations/containers/adjudicationDialog.container";
 import { EvaluationService } from "~/modules/evaluations/evaluation";
+import type { Evaluation as EvaluationType } from "~/modules/evaluations/evaluations.types";
 import getTopPerformersVsGoldLabel from "~/modules/evaluations/helpers/getTopPerformersVsGoldLabel";
 
 import { findModelByCode } from "~/modules/llm/modelRegistry";
@@ -27,7 +25,7 @@ import {
 } from "~/modules/projects/helpers/projectUrls";
 import { ProjectService } from "~/modules/projects/project";
 import { PromptService } from "~/modules/prompts/prompt";
-import { RunService } from "~/modules/runs/run";
+import type { Run } from "~/modules/runs/runs.types";
 import { RunSetService } from "~/modules/runSets/runSet";
 import type { Route } from "./+types/evaluation.route";
 
@@ -64,18 +62,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     );
   }
 
-  const evaluationRuns = await RunService.find({
-    match: { _id: { $in: evaluation.runs } },
-  });
-  const firstRunWithPrompt = evaluationRuns.find((r) => !r.isHuman && r.prompt);
-  const evaluationPrompt = firstRunWithPrompt
-    ? {
-        promptId: String(firstRunWithPrompt.prompt),
-        promptVersion: firstRunWithPrompt.promptVersion!,
-      }
-    : null;
-
-  return { project, runSet, evaluation, evaluationPrompt, evaluationRuns };
+  return { project, runSet };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -176,13 +163,26 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-const debounceRevalidate = throttle((revalidate) => {
-  revalidate();
+const throttledRefetch = throttle((refetch: () => void) => {
+  refetch();
 }, 2000);
 
+type EvaluationData = {
+  evaluation: EvaluationType;
+  evaluationRuns: Run[];
+  evaluationPrompt: { promptId: string; promptVersion: number } | null;
+};
+
 export default function EvaluationRoute({ params }: Route.ComponentProps) {
-  const { project, runSet, evaluation, evaluationPrompt, evaluationRuns } =
-    useLoaderData<typeof loader>();
+  const { project, runSet } = useLoaderData<typeof loader>();
+  const evaluationApi = `/api/projects/${params.projectId}/run-sets/${params.runSetId}/evaluations/${params.evaluationId}`;
+  const evaluationCache = useCache({ api: evaluationApi });
+  const { fetch: refetchEvaluation } = evaluationCache;
+  const {
+    evaluation,
+    evaluationRuns = [],
+    evaluationPrompt = null,
+  } = (evaluationCache.data ?? {}) as Partial<EvaluationData>;
 
   const adjudicationRun =
     evaluationRuns.find(
@@ -193,17 +193,25 @@ export default function EvaluationRoute({ params }: Route.ComponentProps) {
     .map((r) => r._id);
   const [progress, setProgress] = useState(0);
   const [adjudicationProgress, setAdjudicationProgress] = useState(0);
-  const { revalidate } = useRevalidator();
-  const fetcher = useFetcher();
 
-  useEffect(() => {
-    if (fetcher.state !== "idle") return;
-    if (!fetcher.data || !("success" in fetcher.data)) return;
-    if (fetcher.data.intent === "START_ADJUDICATION") {
+  const startAdjudicationMutation = useMutation({
+    mutationFn: (data: {
+      selectedRuns: string[];
+      modelCode: string;
+      promptId: string;
+      promptVersion: number;
+    }) =>
+      requestApi({
+        api: `${evaluationApi}/adjudications`,
+        method: "POST",
+        data,
+      }),
+    onSuccess: () => {
       toast.success("Adjudication started");
-      revalidate();
-    }
-  }, [fetcher.state, fetcher.data, revalidate]);
+      refetchEvaluation();
+    },
+    onError: (error) => toast.error(error.message),
+  });
 
   useHandleSockets({
     event: "ANNOTATE_RUN",
@@ -235,7 +243,7 @@ export default function EvaluationRoute({ params }: Route.ComponentProps) {
       if (has(payload, "progress")) {
         setAdjudicationProgress(payload.progress);
       }
-      debounceRevalidate(revalidate);
+      throttledRefetch(refetchEvaluation);
     },
   });
 
@@ -243,27 +251,27 @@ export default function EvaluationRoute({ params }: Route.ComponentProps) {
     event: "CREATE_EVALUATION",
     matches: [
       {
-        evaluationId: evaluation._id,
+        evaluationId: params.evaluationId,
         task: "CREATE_EVALUATION:START",
         status: "FINISHED",
       },
       {
-        evaluationId: evaluation._id,
+        evaluationId: params.evaluationId,
         task: "CREATE_EVALUATION:PROCESS",
         status: "STARTED",
       },
       {
-        evaluationId: evaluation._id,
+        evaluationId: params.evaluationId,
         task: "CREATE_EVALUATION:PROCESS",
         status: "UPDATED",
       },
       {
-        evaluationId: evaluation._id,
+        evaluationId: params.evaluationId,
         task: "CREATE_EVALUATION:PROCESS",
         status: "FINISHED",
       },
       {
-        evaluationId: evaluation._id,
+        evaluationId: params.evaluationId,
         task: "CREATE_EVALUATION:FINISH",
         status: "FINISHED",
       },
@@ -272,7 +280,7 @@ export default function EvaluationRoute({ params }: Route.ComponentProps) {
       if (has(payload, "progress")) {
         setProgress(payload.progress);
       }
-      debounceRevalidate(revalidate);
+      throttledRefetch(refetchEvaluation);
     },
   });
 
@@ -291,10 +299,10 @@ export default function EvaluationRoute({ params }: Route.ComponentProps) {
       text: "Evaluations",
       link: `${projectRunSetUrl(params.teamId, project._id, runSet._id)}/evaluations`,
     },
-    { text: evaluation.name },
+    { text: evaluation?.name ?? "" },
   ];
 
-  const report = evaluation.report || [];
+  const report = evaluation?.report || [];
   const [activeTab, setActiveTab] = useState(report[0]?.fieldKey || "");
 
   // Set the first tab when the report arrives after evaluation completes
@@ -304,6 +312,8 @@ export default function EvaluationRoute({ params }: Route.ComponentProps) {
       setActiveTab(report[0].fieldKey);
     }
   }, [activeTab, report]);
+
+  if (!evaluation) return null;
 
   const activeReport = report.find((r) => r.fieldKey === activeTab);
   const performers = activeReport
@@ -321,13 +331,12 @@ export default function EvaluationRoute({ params }: Route.ComponentProps) {
     promptId: string,
     promptVersion: number,
   ) => {
-    fetcher.submit(
-      JSON.stringify({
-        intent: "START_ADJUDICATION",
-        payload: { selectedRuns, modelCode, promptId, promptVersion },
-      }),
-      { method: "POST", encType: "application/json" },
-    );
+    startAdjudicationMutation.mutate({
+      selectedRuns,
+      modelCode,
+      promptId,
+      promptVersion,
+    });
   };
 
   const openAdjudicationDialog = () => {

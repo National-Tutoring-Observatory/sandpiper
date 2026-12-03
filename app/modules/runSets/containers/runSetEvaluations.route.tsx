@@ -1,52 +1,27 @@
-import { useLoaderData, useNavigate, useOutletContext } from "react-router";
-import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
-import getQueryParamsFromRequest from "~/modules/app/helpers/getQueryParamsFromRequest.server";
+import { useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useSearchQueryParams } from "~/modules/app/hooks/useSearchQueryParams";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
-import { EvaluationService } from "~/modules/evaluations/evaluation";
+import useCache from "~/modules/cache/hooks/useCache";
 import isAbleToCreateEvaluation from "~/modules/evaluations/helpers/isAbleToCreateEvaluation";
 import { projectRunSetUrl } from "~/modules/projects/helpers/projectUrls";
 import RunSetEvaluations from "~/modules/runSets/components/runSetEvaluations";
 import type { RunSet } from "~/modules/runSets/runSets.types";
 import type { Route } from "./+types/runSetEvaluations.route";
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function loader({ request }: Route.LoaderArgs) {
   await requireAuth({ request });
-
-  const queryParams = getQueryParamsFromRequest(request, {
-    searchValue: "",
-    currentPage: 1,
-    sort: "-createdAt",
-    filters: {},
-  });
-
-  const query = buildQueryFromParams({
-    match: { runSet: params.runSetId },
-    queryParams,
-    searchableFields: ["name"],
-    sortableFields: ["name", "createdAt"],
-  });
-
-  const evaluations = await EvaluationService.paginate({
-    match: query.match,
-    sort: query.sort,
-    page: query.page,
-  });
-
-  return {
-    evaluations,
-  };
+  return {};
 }
 
 export default function RunSetEvaluationsRoute({
   params,
 }: Route.ComponentProps) {
-  const { evaluations } = useLoaderData<typeof loader>();
   const { runSet, project } = useOutletContext<{
     runSet: RunSet;
     project: { _id: string; name: string };
   }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const {
     searchValue,
@@ -63,6 +38,15 @@ export default function RunSetEvaluationsRoute({
     filters: {},
   });
 
+  const evaluations = useCache({
+    api: `/api/projects/${project._id}/run-sets/${runSet._id}/evaluations`,
+    query: {
+      currentPage,
+      searchValue: searchParams.get("searchValue") || undefined,
+      sort: sortValue || undefined,
+    },
+  });
+
   const onItemClicked = (_id: string) => {};
 
   const onActionClicked = (action: string) => {
@@ -76,12 +60,12 @@ export default function RunSetEvaluationsRoute({
   return (
     <RunSetEvaluations
       teamId={params.teamId}
-      evaluations={evaluations.data}
-      totalPages={evaluations.totalPages}
+      evaluations={evaluations.data ?? []}
+      totalPages={evaluations.totalPages ?? 1}
       currentPage={currentPage}
       searchValue={searchValue}
       sortValue={sortValue}
-      isSyncing={isSyncing}
+      isSyncing={isSyncing || evaluations.isFetching}
       isAbleToCreateEvaluation={isAbleToCreateEvaluation(runSet)}
       onSearchValueChanged={setSearchValue}
       onCurrentPageChanged={setCurrentPage}
