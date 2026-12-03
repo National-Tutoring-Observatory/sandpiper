@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { data, redirect, useSearchParams } from "react-router";
+import { redirect, useSearchParams } from "react-router";
 
 import { toast } from "sonner";
 import { useSearchQueryParams } from "~/modules/app/hooks/useSearchQueryParams";
@@ -7,18 +7,13 @@ import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import BillingAuthorization from "~/modules/billing/authorization";
 import type { getTeamBilling } from "~/modules/billing/billing.services";
 import type { SpendGranularity } from "~/modules/billing/billingAnalytics.types";
-import { BillingPlanService } from "~/modules/billing/billingPlan";
 import AddCreditsDialog from "~/modules/billing/components/addCreditsDialog";
 import AssignBillingPlanDialog from "~/modules/billing/components/assignBillingPlanDialog";
 import TopUpDialog from "~/modules/billing/components/topUpDialog";
 import SetBillingUserDialogContainer from "~/modules/billing/containers/setBillingUserDialog.container";
 import isBillingEnabled from "~/modules/billing/helpers/isBillingEnabled.server";
-import addCredits from "~/modules/billing/services/addCredits.server";
-import { StripeService } from "~/modules/billing/stripe";
-import { TeamBillingPlanService } from "~/modules/billing/teamBillingPlan";
 import useCache from "~/modules/cache/hooks/useCache";
 import addDialog, { closeDialog } from "~/modules/dialogs/addDialog";
-import { UserService } from "~/modules/users/user";
 import TeamAuthorization from "../authorization";
 import TeamBilling from "../components/teamBilling";
 import { adminTeamsUrl } from "../helpers/teamUrls";
@@ -42,173 +37,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   return {};
-}
-
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  const { intent, payload = {} } = await request.json();
-
-  const team = await TeamService.findById(params.teamId);
-  if (!team) throw new Error("Team not found");
-
-  switch (intent) {
-    case "ADD_CREDITS": {
-      if (!BillingAuthorization.canAddCredits(user)) {
-        return data(
-          { errors: { general: "You do not have permission to add credits" } },
-          { status: 403 },
-        );
-      }
-      if (
-        typeof payload.amount !== "number" ||
-        !Number.isFinite(payload.amount)
-      ) {
-        return data({ errors: { general: "Invalid amount" } }, { status: 400 });
-      }
-      if (!Number.isInteger(payload.amount)) {
-        return data(
-          { errors: { general: "Amount must be a whole dollar value" } },
-          { status: 400 },
-        );
-      }
-      const note =
-        typeof payload.note === "string" && payload.note.trim()
-          ? payload.note.trim()
-          : "Added by System Admin";
-      if (
-        typeof payload.idempotencyKey !== "string" ||
-        !payload.idempotencyKey.trim()
-      ) {
-        return data(
-          { errors: { general: "Missing credit request key" } },
-          { status: 400 },
-        );
-      }
-      const result = await addCredits({
-        teamId: params.teamId,
-        amount: payload.amount,
-        addedBy: user._id,
-        note,
-        idempotencyKey: payload.idempotencyKey,
-      });
-      if (!result.success) {
-        return data({ errors: { general: result.error } }, { status: 400 });
-      }
-      return data({ success: true, intent: "ADD_CREDITS" });
-    }
-
-    case "SET_BILLING_USER": {
-      if (!BillingAuthorization.canSetBillingUser(user, params.teamId)) {
-        return data(
-          {
-            errors: {
-              general: "You do not have permission to set the billing user",
-            },
-          },
-          { status: 403 },
-        );
-      }
-      if (typeof payload.userId !== "string" || !payload.userId) {
-        return data(
-          { errors: { general: "Invalid user ID" } },
-          { status: 400 },
-        );
-      }
-      const isMember = await UserService.findOne({
-        _id: payload.userId,
-        "teams.team": params.teamId,
-      });
-      if (!isMember) {
-        return data(
-          { errors: { general: "User is not a member of this team" } },
-          { status: 400 },
-        );
-      }
-      await TeamService.updateById(params.teamId, {
-        billingUser: isMember._id,
-      });
-      return data({ success: true, intent: "SET_BILLING_USER" });
-    }
-
-    case "ASSIGN_PLAN": {
-      if (!BillingAuthorization.canAssignPlan(user)) {
-        return data(
-          { errors: { general: "Only super admins can assign billing plans" } },
-          { status: 403 },
-        );
-      }
-      if (!payload.planId) {
-        return data(
-          { errors: { general: "Plan ID is required" } },
-          { status: 400 },
-        );
-      }
-      const plan = await BillingPlanService.findById(payload.planId);
-      if (!plan) {
-        return data(
-          { errors: { general: "Billing plan not found" } },
-          { status: 404 },
-        );
-      }
-      await TeamBillingPlanService.assignPlan(params.teamId, plan._id);
-      return data({ success: true, intent: "ASSIGN_PLAN" });
-    }
-
-    case "INITIATE_TOPUP": {
-      if (!BillingAuthorization.canTopUp(user, team)) {
-        return data(
-          {
-            errors: {
-              general: "You do not have permission to top up credits",
-            },
-          },
-          { status: 403 },
-        );
-      }
-      if (!isBillingEnabled()) {
-        return data(
-          { errors: { general: "Billing is not enabled" } },
-          { status: 400 },
-        );
-      }
-      const amount = payload.amount;
-      if (!Number.isInteger(amount) || amount < 1 || amount > 10000) {
-        return data({ errors: { general: "Invalid amount" } }, { status: 400 });
-      }
-      let session;
-      try {
-        const customerId = await StripeService.ensureCustomer(team);
-        const baseUrl = new URL(request.url).origin;
-        session = await StripeService.createCheckoutSession({
-          customerId,
-          amount,
-          successUrl: `${baseUrl}/teams/${params.teamId}/billing?topup=success`,
-          cancelUrl: `${baseUrl}/teams/${params.teamId}/billing`,
-          metadata: { teamId: params.teamId, userId: user._id.toString() },
-        });
-      } catch {
-        return data(
-          { errors: { general: "Failed to initiate checkout" } },
-          { status: 500 },
-        );
-      }
-      if (!session.url) {
-        return data(
-          { errors: { general: "Failed to create checkout session" } },
-          { status: 500 },
-        );
-      }
-      return data({
-        success: true,
-        intent: "INITIATE_TOPUP",
-        checkoutUrl: session.url,
-      });
-    }
-
-    default:
-      return data({ errors: { general: "Invalid intent" } }, { status: 400 });
-  }
 }
 
 const SPEND_GRANULARITIES: SpendGranularity[] = ["day", "week", "month"];

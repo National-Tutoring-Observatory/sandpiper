@@ -32,7 +32,7 @@ User clicks "Add Credits"
 │   TopUpDialog        │  User selects a dollar amount ($10–$100 or custom).
 │   (Sandpiper UI)     │  No card fields, no Stripe.js, no iframes.
 └────────┬────────────┘
-         │ POST /teams/:teamId/billing  { intent: "INITIATE_TOPUP", amount }
+         │ POST /api/teams/:teamId/billing/top-ups  { amount }
          ▼
 ┌─────────────────────┐
 │   Sandpiper server   │  1. Verifies authentication and authorization
@@ -118,7 +118,7 @@ Since Sandpiper uses Stripe's hosted Checkout page (not embedded elements), CSP 
 | File                                                        | Purpose                                                                                      |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `app/modules/billing/stripe.ts`                             | Stripe SDK wrapper: customer creation, checkout session creation, webhook event construction |
-| `app/modules/billing/containers/stripeWebhook.route.tsx`    | Webhook endpoint: signature verification, idempotent payment processing                      |
+| `app/modules/billing/billing.services.ts`                   | Webhook endpoint: signature verification, idempotent payment processing                      |
 | `app/modules/billing/components/topUpDialog.tsx`            | Frontend dialog: dollar amount selection only, no card fields                                |
 | `app/modules/billing/services/applyBillingCredit.server.ts` | Ledger entry creation with idempotency key                                                   |
 | `app/modules/billing/teamBilling.ts`                        | TeamBillingService: balance management                                                       |

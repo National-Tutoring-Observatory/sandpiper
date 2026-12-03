@@ -22,6 +22,7 @@ import { BillingPlanService } from "../billingPlan";
 import { StripeService } from "../stripe";
 import { TeamBillingService } from "../teamBilling";
 import { TeamBillingBalanceService } from "../teamBillingBalance";
+import { TeamBillingPlanService } from "../teamBillingPlan";
 
 vi.mock("../stripe", () => ({
   StripeService: {
@@ -696,5 +697,158 @@ describe("team billing changes", () => {
       },
     );
     expect(response.status).toBe(404);
+  });
+});
+
+describe("team billing permissions and validation", () => {
+  async function createMember(username: string) {
+    const member = await UserService.create({
+      username,
+      teams: [{ team: team._id, role: "MEMBER" }],
+    });
+    return { member, cookie: await loginUser(member._id) };
+  }
+
+  it("refuses credits from the team's billing user", async () => {
+    await TeamService.updateById(team._id, { billingUser: admin._id });
+
+    const response = await request(
+      "POST",
+      `/teams/${team._id}/billing/credits`,
+      {
+        cookie: adminCookie,
+        body: { amount: 50, idempotencyKey: "admin-credit:1" },
+      },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("rejects credits without a number amount or a request key", async () => {
+    for (const body of [
+      { amount: "not-a-number", idempotencyKey: "admin-credit:1" },
+      { amount: null, idempotencyKey: "admin-credit:1" },
+      { amount: 50 },
+    ]) {
+      const response = await request(
+        "POST",
+        `/teams/${team._id}/billing/credits`,
+        { cookie: superAdminCookie, body },
+      );
+      expect(response.status).toBe(400);
+    }
+  });
+
+  it("rejects a blank request key", async () => {
+    const response = await request(
+      "POST",
+      `/teams/${team._id}/billing/credits`,
+      {
+        cookie: superAdminCookie,
+        body: { amount: 50, idempotencyKey: "  " },
+      },
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe("Missing credit request key");
+  });
+
+  it("refuses to let a non-admin member set the billing user", async () => {
+    const { member, cookie } = await createMember("member");
+
+    const response = await request(
+      "POST",
+      `/teams/${team._id}/billing/billing-user`,
+      { cookie, body: { userId: member._id } },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("refuses plan changes from anyone but super admins", async () => {
+    const plan = await BillingPlanService.create({
+      name: "Pro",
+      markupRate: 1.2,
+      isDefault: false,
+    });
+
+    const response = await request("POST", `/teams/${team._id}/billing/plan`, {
+      cookie: adminCookie,
+      body: { planId: plan._id },
+    });
+
+    expect(response.status).toBe(403);
+  });
+
+  it("schedules a change to an existing plan for next month", async () => {
+    const standard = await BillingPlanService.create({
+      name: "Standard",
+      markupRate: 1.5,
+      isDefault: true,
+    });
+    const premium = await BillingPlanService.create({
+      name: "Premium",
+      markupRate: 2,
+      isDefault: false,
+    });
+    await TeamBillingPlanService.assignPlan(team._id, standard._id);
+
+    await request("POST", `/teams/${team._id}/billing/plan`, {
+      cookie: superAdminCookie,
+      body: { planId: premium._id },
+    });
+
+    const current = await TeamBillingPlanService.findByTeam(team._id);
+    expect(current?.plan).toBe(standard._id);
+    const pending = await TeamBillingPlanService.getPendingPlanChange(team._id);
+    expect(pending?.plan.name).toBe("Premium");
+  });
+
+  it("lets the billing user start a top-up", async () => {
+    vi.stubEnv("BILLING_ENABLED", "true");
+    vi.mocked(StripeService.ensureCustomer).mockResolvedValue("cus_1");
+    vi.mocked(StripeService.createCheckoutSession).mockResolvedValue({
+      url: "https://checkout.stripe.com/c/1",
+    } as never);
+    const { member, cookie } = await createMember("billing");
+    await TeamService.updateById(team._id, { billingUser: member._id });
+
+    const response = await request(
+      "POST",
+      `/teams/${team._id}/billing/top-ups`,
+      { cookie, body: { amount: 50 } },
+    );
+
+    expect(response.body.data.checkoutUrl).toBe(
+      "https://checkout.stripe.com/c/1",
+    );
+    expect(StripeService.ensureCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: team._id }),
+    );
+    expect(StripeService.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: "cus_1",
+        metadata: { teamId: team._id, userId: member._id },
+      }),
+    );
+  });
+
+  it("refuses top-ups from regular members and outsiders", async () => {
+    vi.stubEnv("BILLING_ENABLED", "true");
+    const { cookie: memberCookie } = await createMember("member");
+    const outsider = await UserService.create({
+      username: "outsider",
+      teams: [],
+    });
+
+    for (const cookie of [memberCookie, await loginUser(outsider._id)]) {
+      const response = await request(
+        "POST",
+        `/teams/${team._id}/billing/top-ups`,
+        { cookie, body: { amount: 50 } },
+      );
+      expect(response.status).toBe(403);
+    }
+    expect(StripeService.createCheckoutSession).not.toHaveBeenCalled();
   });
 });
