@@ -1,18 +1,17 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { data, redirect, useFetcher } from "react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { data, redirect } from "react-router";
 import { toast } from "sonner";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import SystemAdminAuthorization from "~/modules/authorization/systemAdminAuthorization";
+import requestApi from "~/modules/cache/helpers/requestApi";
+import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
 import getQueue from "~/modules/queues/helpers/getQueue";
 import { UserService } from "~/modules/users/user";
-import type { User } from "~/modules/users/users.types";
 import ConfirmRemoveUserFromFeatureFlagDialog from "../components/confirmRemoveUserFromFeatureFlagDialog";
 import DeleteFeatureFlagDialog from "../components/deleteFeatureFlagDialog";
 import FeatureFlag from "../components/featureFlag";
 import { FeatureFlagService } from "../featureFlag";
-import type { FeatureFlag as FeatureFlagType } from "../featureFlags.types";
 import { featureFlagsUrl } from "../helpers/featureFlagUrls";
 import type { Route } from "./+types/featureFlag.route";
 import AddUsersToFeatureFlagDialogContainer from "./addUsersToFeatureFlagDialog.container";
@@ -28,11 +27,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return redirect(featureFlagsUrl());
   }
 
-  const users = await UserService.find({
-    match: { featureFlags: { $in: [featureFlag.name] } },
-  });
-
-  return { featureFlag, users };
+  return {};
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -117,65 +112,47 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-export default function FeatureFlagRoute({
-  loaderData,
-}: {
-  loaderData: {
-    featureFlag: FeatureFlagType;
-    users: User[];
-  };
-}) {
-  const { featureFlag, users } = loaderData;
-  const fetcher = useFetcher();
+export default function FeatureFlagRoute({ params }: Route.ComponentProps) {
+  const featureFlagApi = `/api/feature-flags/${params.id}`;
+  const featureFlag = useCache({ api: featureFlagApi });
+  const users = useCache({ api: `${featureFlagApi}/users` });
   const queryClient = useQueryClient();
   const refreshUser = () =>
     queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
 
-  useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data) {
-      if (
-        fetcher.data.success &&
-        fetcher.data.intent === "ADD_USERS_TO_FEATURE_FLAG"
-      ) {
-        toast.success("Users added to feature flag");
-        addDialog(null);
-      } else if (
-        fetcher.data.success &&
-        fetcher.data.intent === "REMOVE_USER_FROM_FEATURE_FLAG"
-      ) {
-        toast.success("User removed from feature flag");
-      } else if (
-        fetcher.data.success &&
-        fetcher.data.intent === "DELETE_FEATURE_FLAG"
-      ) {
-        toast.success("Feature flag deleted");
-        window.location.href = featureFlagsUrl();
-      } else if (fetcher.data.errors) {
-        toast.error(fetcher.data.errors.general || "An error occurred");
-      }
-    }
-  }, [fetcher.state, fetcher.data]);
+  const deleteFeatureFlagMutation = useMutation({
+    mutationFn: () => requestApi({ api: featureFlagApi, method: "DELETE" }),
+    onSuccess: () => {
+      toast.success("Feature flag deleted");
+      window.location.href = featureFlagsUrl();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  if (!featureFlag.data) return null;
 
   const openAddUsersDialog = () => {
     addDialog(
       <AddUsersToFeatureFlagDialogContainer
-        featureFlagId={featureFlag._id}
+        featureFlagId={params.id}
         onAddUsersClicked={submitAddUsers}
-        isSubmitting={fetcher.state === "submitting"}
+        isSubmitting={users.isMutating}
       />,
     );
   };
 
   const submitAddUsers = (userIds: string[]) => {
-    fetcher
-      .submit(
-        JSON.stringify({
-          intent: "ADD_USERS_TO_FEATURE_FLAG",
-          payload: { userIds },
-        }),
-        { method: "PUT", encType: "application/json" },
-      )
-      .then(refreshUser);
+    users.mutate(
+      { method: "POST", data: { userIds } },
+      {
+        onSuccess: () => {
+          toast.success("Users added to feature flag");
+          addDialog(null);
+          refreshUser();
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
   };
 
   const openConfirmRemoveUserDialog = (userId: string) => {
@@ -187,38 +164,36 @@ export default function FeatureFlagRoute({
   };
 
   const submitRemoveUserFromFeatureFlag = (userId: string) => {
-    fetcher
-      .submit(
-        JSON.stringify({
-          intent: "REMOVE_USER_FROM_FEATURE_FLAG",
-          payload: { userId },
-        }),
-        { method: "PUT", encType: "application/json" },
-      )
-      .then(refreshUser);
+    users.mutate(
+      { api: `${featureFlagApi}/users/${userId}`, method: "DELETE" },
+      {
+        onSuccess: () => {
+          toast.success("User removed from feature flag");
+          refreshUser();
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
   };
 
   const openDeleteFeatureFlagDialog = () => {
     addDialog(
       <DeleteFeatureFlagDialog
-        featureFlag={featureFlag}
+        featureFlag={featureFlag.data}
         onDeleteFeatureFlagClicked={submitDeleteFeatureFlag}
-        isSubmitting={fetcher.state === "submitting"}
+        isSubmitting={deleteFeatureFlagMutation.isPending}
       />,
     );
   };
 
   const submitDeleteFeatureFlag = () => {
-    fetcher.submit(JSON.stringify({ intent: "DELETE_FEATURE_FLAG" }), {
-      method: "DELETE",
-      encType: "application/json",
-    });
+    deleteFeatureFlagMutation.mutate();
   };
 
   return (
     <FeatureFlag
-      featureFlag={featureFlag}
-      users={users}
+      featureFlag={featureFlag.data}
+      users={users.data ?? []}
       onAddUsersClicked={openAddUsersDialog}
       onRemoveUserFromFeatureFlagClicked={openConfirmRemoveUserDialog}
       onDeleteFeatureFlagClicked={openDeleteFeatureFlagDialog}

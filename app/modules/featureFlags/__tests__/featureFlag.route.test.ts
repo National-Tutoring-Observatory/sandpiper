@@ -23,7 +23,7 @@ describe("featureFlag.route", () => {
       );
     });
 
-    it("returns feature flag with users that have it", async () => {
+    it("redirects to the feature flags list when the flag does not exist", async () => {
       const admin = await UserService.create({
         username: "admin",
         role: "SUPER_ADMIN",
@@ -31,39 +31,21 @@ describe("featureFlag.route", () => {
         featureFlags: [],
         teams: [],
       });
-
-      const featureFlag = await FeatureFlagService.create({
-        name: "test-flag",
-      });
-
-      await UserService.create({
-        username: "user1",
-        featureFlags: ["test-flag"],
-        githubId: 2,
-      });
-
-      await UserService.create({
-        username: "user2",
-        featureFlags: [],
-        githubId: 3,
-      });
-
       const cookieHeader = await loginUser(admin._id);
 
       const result = await loader({
         request: new Request("http://localhost/", {
           headers: { cookie: cookieHeader },
         }),
-        params: { id: featureFlag._id },
+        params: { id: "000000000000000000000001" },
         unstable_pattern: "",
         context: {},
       } as any);
 
-      if (result instanceof Response)
-        throw new Error("Expected data, got Response");
-      expect(result.featureFlag.name).toBe("test-flag");
-      expect(result.users).toHaveLength(1);
-      expect(result.users[0].username).toBe("user1");
+      expect(result).toBeInstanceOf(Response);
+      expect((result as Response).headers.get("Location")).toBe(
+        "/admin/featureFlags",
+      );
     });
   });
 

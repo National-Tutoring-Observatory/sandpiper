@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
+import useCache from "~/modules/cache/hooks/useCache";
 import type { User } from "~/modules/users/users.types";
 import AddUsersToFeatureFlagDialog from "../components/addUsersToFeatureFlagDialog";
 
@@ -16,16 +16,10 @@ export default function AddUsersToFeatureFlagDialogContainer({
   const [searchValue, setSearchValue] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const fetcher = useFetcher();
-
-  useEffect(() => {
-    const params = new URLSearchParams({
-      featureFlagId,
-      searchValue,
-      currentPage: currentPage.toString(),
-    });
-    fetcher.load(`/api/availableFeatureFlagUsers?${params.toString()}`);
-  }, [featureFlagId, searchValue, currentPage]);
+  const availableUsers = useCache({
+    api: `/api/feature-flags/${featureFlagId}/available-users`,
+    query: { searchValue: searchValue || undefined, currentPage },
+  });
 
   const onSelectUserToggled = (userId: string) => {
     const updated = selectedUsers.includes(userId)
@@ -43,8 +37,8 @@ export default function AddUsersToFeatureFlagDialogContainer({
     setCurrentPage(page);
   };
 
-  const users = (fetcher.data?.data || []) as User[];
-  const totalPages = fetcher.data?.totalPages || 1;
+  const users: User[] = availableUsers.data ?? [];
+  const totalPages = availableUsers.totalPages ?? 1;
 
   return (
     <AddUsersToFeatureFlagDialog
@@ -56,7 +50,7 @@ export default function AddUsersToFeatureFlagDialogContainer({
       isSubmitButtonDisabled={selectedUsers.length === 0 || isSubmitting}
       onAddUsersClicked={() => onAddUsersClicked(selectedUsers)}
       onSelectUserToggled={onSelectUserToggled}
-      isSyncing={fetcher.state !== "idle"}
+      isSyncing={availableUsers.isFetching}
       onSearchValueChanged={onSearchValueChanged}
       onPaginationChanged={onPaginationChanged}
       isSubmitting={isSubmitting}

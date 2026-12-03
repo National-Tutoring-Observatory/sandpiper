@@ -1,14 +1,12 @@
-import get from "lodash/get";
-import { useEffect } from "react";
-import { data, redirect, useFetcher, useMatch, useMatches } from "react-router";
+import { data, redirect, useMatch } from "react-router";
 import { toast } from "sonner";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import SystemAdminAuthorization from "~/modules/authorization/systemAdminAuthorization";
+import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
 import CreateFeatureFlagDialog from "../components/createFeatureFlagDialog";
 import FeatureFlags from "../components/featureFlags";
 import { FeatureFlagService } from "../featureFlag";
-import type { FeatureFlag } from "../featureFlags.types";
 import { featureFlagsUrl } from "../helpers/featureFlagUrls";
 import type { Route } from "./+types/featureFlags.route";
 
@@ -17,8 +15,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!SystemAdminAuthorization.FeatureFlags.canManage(user)) {
     return redirect("/");
   }
-  const featureFlags = await FeatureFlagService.find({});
-  return { featureFlags };
+  return {};
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -62,58 +59,49 @@ export function HydrateFallback() {
   return <div>Loading...</div>;
 }
 
-export default function FeatureFlagsRoute({
-  loaderData,
-}: Route.ComponentProps) {
-  const { featureFlags } = loaderData;
-  const fetcher = useFetcher();
+export default function FeatureFlagsRoute() {
+  const featureFlags = useCache({ api: "/api/feature-flags" });
   const match = useMatch(featureFlagsUrl());
-  const matches = useMatches();
+  const featureFlagMatch = useMatch(`${featureFlagsUrl()}/:id`);
+  const featureFlagId = featureFlagMatch?.params.id;
 
-  const featureFlag = get(matches, "2.data.featureFlag", {}) as FeatureFlag;
+  const featureFlag = useCache({
+    api: `/api/feature-flags/${featureFlagId}`,
+    enabled: !!featureFlagId,
+  });
+
   const breadcrumbs = match
     ? [{ text: "Feature flags" }]
     : [
         { text: "Feature flags", link: featureFlagsUrl() },
-        { text: featureFlag.name },
+        { text: featureFlag.data?.name },
       ];
-
-  useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data) {
-      if (
-        fetcher.data.success &&
-        fetcher.data.intent === "CREATE_FEATURE_FLAG"
-      ) {
-        toast.success("Feature flag created");
-        addDialog(null);
-      } else if (fetcher.data.errors) {
-        toast.error(fetcher.data.errors.general || "An error occurred");
-      }
-    }
-  }, [fetcher.state, fetcher.data]);
 
   const openCreateFeatureFlagDialog = () => {
     addDialog(
       <CreateFeatureFlagDialog
         onCreateFeatureFlagClicked={submitCreateFeatureFlag}
-        isSubmitting={fetcher.state === "submitting"}
+        isSubmitting={featureFlags.isMutating}
       />,
     );
   };
 
   const submitCreateFeatureFlag = ({ name }: { name: string }) => {
-    fetcher.submit(
-      JSON.stringify({
-        intent: "CREATE_FEATURE_FLAG",
-        payload: { name },
-      }),
-      { method: "POST", encType: "application/json" },
+    featureFlags.mutate(
+      { method: "POST", data: { name } },
+      {
+        onSuccess: () => {
+          toast.success("Feature flag created");
+          addDialog(null);
+        },
+        onError: (error) => toast.error(error.message),
+      },
     );
   };
 
   return (
     <FeatureFlags
-      featureFlags={featureFlags}
+      featureFlags={featureFlags.data ?? []}
       breadcrumbs={breadcrumbs}
       onCreateFeatureFlagButtonClicked={openCreateFeatureFlagDialog}
     />
