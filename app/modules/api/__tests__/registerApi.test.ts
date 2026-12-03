@@ -43,6 +43,7 @@ describe("registerApi", () => {
     expect(op?.middleware).toEqual([]);
     expect(op?.props).toEqual({});
     expect(op?.hasCors).toBe(false);
+    expect(op?.hasRawBody).toBe(false);
     expect(op?.shouldSkipValidation).toBe(false);
     expect(op?.shouldSkipRateLimit).toBe(false);
   });

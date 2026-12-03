@@ -13,6 +13,7 @@ const setDefaults = (route: Route, item: RouteOperation): void => {
   routeItem.middleware = routeItem.middleware || [];
   routeItem.props = routeItem.props || {};
   routeItem.hasCors = !!routeItem.hasCors;
+  routeItem.hasRawBody = !!routeItem.hasRawBody;
   routeItem.shouldSkipValidation = !!routeItem.shouldSkipValidation;
   routeItem.shouldSkipRateLimit = !!routeItem.shouldSkipRateLimit;
   routeItem.rateLimit = routeItem.rateLimit

@@ -62,7 +62,12 @@ export default function getRoutes(app: Express): void {
         middlewares.push(cors());
       }
       middlewares.push(limiter);
-      middlewares.push(express.json({ limit: routeItem.bodyLimit ?? "100kb" }));
+      const bodyLimit = routeItem.bodyLimit ?? "100kb";
+      middlewares.push(
+        routeItem.hasRawBody
+          ? express.text({ type: "*/*", limit: bodyLimit })
+          : express.json({ limit: bodyLimit }),
+      );
       middlewares.push(setUser);
       middlewares.push(...(routeItem.middleware ?? []));
       middlewares.push(
