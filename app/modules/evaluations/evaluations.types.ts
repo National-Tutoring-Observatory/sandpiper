@@ -62,3 +62,32 @@ export interface Evaluation {
   isExporting?: boolean;
   createdAt?: string;
 }
+
+export type RunSetInput = {
+  projectId: string;
+  runSetId: string;
+};
+
+export type GetEvaluationsInput = RunSetInput & {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type CreateEvaluationInput = RunSetInput & {
+  name: string;
+  baseRun: string;
+  selectedRuns: string[];
+  selectedAnnotationFields: string[];
+};
+
+export type EvaluationIdInput = RunSetInput & {
+  evaluationId: string;
+};
+
+export type StartAdjudicationInput = EvaluationIdInput & {
+  selectedRuns: string[];
+  modelCode: string;
+  promptId: string;
+  promptVersion: number;
+};
