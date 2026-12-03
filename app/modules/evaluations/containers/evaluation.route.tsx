@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import has from "lodash/has";
 import throttle from "lodash/throttle";
 import { useEffect, useState } from "react";
-import { data, redirect, useLoaderData } from "react-router";
+import { redirect, useLoaderData } from "react-router";
 import { toast } from "sonner";
 import useHandleSockets from "~/modules/app/hooks/useHandleSockets";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
@@ -15,7 +15,6 @@ import { EvaluationService } from "~/modules/evaluations/evaluation";
 import type { Evaluation as EvaluationType } from "~/modules/evaluations/evaluations.types";
 import getTopPerformersVsGoldLabel from "~/modules/evaluations/helpers/getTopPerformersVsGoldLabel";
 
-import { findModelByCode } from "~/modules/llm/modelRegistry";
 import ProjectAuthorization from "~/modules/projects/authorization";
 import {
   projectRunSetUrl,
@@ -24,7 +23,6 @@ import {
   projectsUrl,
 } from "~/modules/projects/helpers/projectUrls";
 import { ProjectService } from "~/modules/projects/project";
-import { PromptService } from "~/modules/prompts/prompt";
 import type { Run } from "~/modules/runs/runs.types";
 import { RunSetService } from "~/modules/runSets/runSet";
 import type { Route } from "./+types/evaluation.route";
@@ -63,104 +61,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   return { project, runSet };
-}
-
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  const project = await ProjectService.findOne({
-    _id: params.projectId,
-    team: params.teamId,
-  });
-  if (!project) {
-    return data({ errors: { project: "Project not found" } }, { status: 404 });
-  }
-
-  if (!ProjectAuthorization.Runs.canManage(user, project)) {
-    return data({ errors: { project: "Access denied" } }, { status: 403 });
-  }
-
-  const { intent, payload = {} } = await request.json();
-
-  switch (intent) {
-    case "START_ADJUDICATION": {
-      const runSet = await RunSetService.findOne({
-        _id: params.runSetId,
-        project: params.projectId,
-      });
-      if (!runSet) {
-        return data(
-          { errors: { runSet: "Run set not found" } },
-          { status: 404 },
-        );
-      }
-
-      const evaluation = await EvaluationService.findOne({
-        _id: params.evaluationId,
-        runSet: params.runSetId,
-      });
-      if (!evaluation) {
-        return data(
-          { errors: { evaluation: "Evaluation not found" } },
-          { status: 404 },
-        );
-      }
-
-      const { selectedRuns } = payload;
-
-      if (!Array.isArray(selectedRuns) || selectedRuns.length < 2) {
-        return data(
-          { errors: { runs: "At least 2 runs must be selected" } },
-          { status: 400 },
-        );
-      }
-
-      const runSetRunIds = new Set(runSet.runs ?? []);
-      if (!selectedRuns.every((id: string) => runSetRunIds.has(id))) {
-        return data(
-          { errors: { runs: "Selected runs must belong to this run set" } },
-          { status: 400 },
-        );
-      }
-
-      const { modelCode, promptId, promptVersion } = payload;
-
-      if (!findModelByCode(modelCode)) {
-        return data({ errors: { model: "Invalid model" } }, { status: 400 });
-      }
-
-      const promptDoc = await PromptService.findOne({
-        _id: promptId,
-        team: params.teamId,
-      });
-      if (!promptDoc) {
-        return data(
-          { errors: { prompt: "Prompt not found" } },
-          { status: 404 },
-        );
-      }
-
-      await EvaluationService.startAdjudication({
-        evaluationId: params.evaluationId,
-        selectedRunIds: selectedRuns,
-        modelCode,
-        projectId: params.projectId,
-        runSetId: params.runSetId,
-        promptId,
-        promptVersion,
-        userId: user._id,
-      });
-
-      return data({
-        success: true,
-        intent: "START_ADJUDICATION",
-      });
-    }
-
-    default: {
-      return data({ errors: { intent: "Invalid intent" } }, { status: 400 });
-    }
-  }
 }
 
 const throttledRefetch = throttle((refetch: () => void) => {

@@ -1,13 +1,12 @@
 import { PageHeader, PageHeaderLeft } from "@/components/ui/pageHeader";
 import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { data, redirect, useLoaderData, useNavigate } from "react-router";
+import { redirect, useLoaderData, useNavigate } from "react-router";
 import { toast } from "sonner";
 import Breadcrumbs from "~/modules/app/components/breadcrumbs";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import requestApi from "~/modules/cache/helpers/requestApi";
 import EvaluationCreate from "~/modules/evaluations/components/evaluationCreate";
-import { EvaluationService } from "~/modules/evaluations/evaluation";
 import type {
   CreateEvaluationInput,
   Evaluation,
@@ -57,138 +56,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     : [];
 
   return { project, runSet, runs };
-}
-
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  const project = await ProjectService.findOne({
-    _id: params.projectId,
-    team: params.teamId,
-  });
-  if (!project) {
-    return data({ errors: { project: "Project not found" } }, { status: 404 });
-  }
-
-  if (!ProjectAuthorization.Runs.canManage(user, project)) {
-    return data({ errors: { project: "Access denied" } }, { status: 403 });
-  }
-
-  const runSet = await RunSetService.findOne({
-    _id: params.runSetId,
-    project: params.projectId,
-  });
-  if (!runSet) {
-    return data({ errors: { runSet: "Run set not found" } }, { status: 404 });
-  }
-
-  const { intent, payload = {} } = await request.json();
-
-  switch (intent) {
-    case "CREATE_EVALUATION": {
-      if (!isAbleToCreateEvaluation(runSet)) {
-        return data(
-          {
-            errors: {
-              runs: "At least 2 runs are required to create an evaluation",
-            },
-          },
-          { status: 400 },
-        );
-      }
-
-      const { name, baseRun, selectedRuns, selectedAnnotationFields } = payload;
-      const errors: Record<string, string> = {};
-
-      if (typeof name !== "string" || name.trim().length < 1) {
-        errors.name = "Evaluation name is required";
-      }
-
-      if (!baseRun) {
-        errors.baseRun = "A base run must be selected";
-      }
-
-      if (!Array.isArray(selectedRuns) || selectedRuns.length < 1) {
-        errors.runs = "At least 1 comparison run must be selected";
-      }
-
-      if (
-        !Array.isArray(selectedAnnotationFields) ||
-        selectedAnnotationFields.length < 1
-      ) {
-        errors.annotationFields =
-          "At least 1 annotation field must be selected";
-      }
-
-      if (Object.keys(errors).length > 0) {
-        return data({ errors }, { status: 400 });
-      }
-
-      const allRunIds = [baseRun, ...selectedRuns];
-      const fetchedRuns = await RunService.find({
-        match: { _id: { $in: allRunIds }, project: params.projectId },
-      });
-
-      if (fetchedRuns.length !== allRunIds.length) {
-        return data(
-          { errors: { runs: "One or more runs could not be found" } },
-          { status: 400 },
-        );
-      }
-
-      const nonSelectableRun = fetchedRuns.find(
-        (run) => !!getRunDisabledReason(run),
-      );
-      if (nonSelectableRun) {
-        return data(
-          {
-            errors: {
-              runs: `Run "${nonSelectableRun.name}" is not selectable: ${getRunDisabledReason(nonSelectableRun)}`,
-            },
-          },
-          { status: 400 },
-        );
-      }
-
-      const compatible = getEvaluationCompatibleRuns(fetchedRuns, baseRun);
-
-      if (compatible.length !== selectedRuns.length) {
-        return data(
-          {
-            errors: {
-              runs: "All runs must share the same sessions and at least one annotation field",
-            },
-          },
-          { status: 400 },
-        );
-      }
-
-      const evaluation = await EvaluationService.create({
-        name: name.trim(),
-        project: params.projectId,
-        runSet: params.runSetId,
-        baseRun,
-        runs: allRunIds,
-        annotationFields: selectedAnnotationFields,
-        isRunning: true,
-      });
-
-      EvaluationService.start(evaluation);
-
-      return {
-        intent: "CREATE_EVALUATION",
-        data: {
-          evaluationId: evaluation._id,
-          runSetId: params.runSetId,
-          projectId: params.projectId,
-        },
-      };
-    }
-
-    default: {
-      return data({ errors: { intent: "Invalid intent" } }, { status: 400 });
-    }
-  }
 }
 
 export default function EvaluationCreateRoute({
