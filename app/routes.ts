@@ -185,10 +185,6 @@ export default [
     "modules/humanAnnotations/containers/downloadAnnotationTemplate.route.tsx",
   ),
   route(
-    "api/availableFeatureFlagUsers",
-    "modules/users/containers/availableFeatureFlagUsers.route.tsx",
-  ),
-  route(
     "api/availableTeamUsers",
     "modules/users/containers/availableTeamUsers.route.tsx",
   ),
