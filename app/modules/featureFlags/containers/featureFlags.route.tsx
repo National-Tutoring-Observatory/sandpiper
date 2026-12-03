@@ -1,4 +1,4 @@
-import { data, redirect, useMatch } from "react-router";
+import { redirect, useMatch } from "react-router";
 import { toast } from "sonner";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import SystemAdminAuthorization from "~/modules/authorization/systemAdminAuthorization";
@@ -6,7 +6,6 @@ import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
 import CreateFeatureFlagDialog from "../components/createFeatureFlagDialog";
 import FeatureFlags from "../components/featureFlags";
-import { FeatureFlagService } from "../featureFlag";
 import { featureFlagsUrl } from "../helpers/featureFlagUrls";
 import type { Route } from "./+types/featureFlags.route";
 
@@ -16,43 +15,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     return redirect("/");
   }
   return {};
-}
-
-export async function action({ request }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-  if (!SystemAdminAuthorization.FeatureFlags.canManage(user)) {
-    return data({ errors: { general: "Access denied" } }, { status: 403 });
-  }
-
-  const { intent, payload = {} } = await request.json();
-  const { name } = payload;
-
-  switch (intent) {
-    case "CREATE_FEATURE_FLAG": {
-      if (typeof name !== "string" || !name.trim()) {
-        return data(
-          {
-            errors: {
-              general: "Feature flag name is required and must be a string",
-            },
-          },
-          { status: 400 },
-        );
-      }
-
-      const featureFlag = await FeatureFlagService.create({
-        name: name.trim(),
-      });
-      return data({
-        success: true,
-        intent: "CREATE_FEATURE_FLAG",
-        data: featureFlag,
-      });
-    }
-
-    default:
-      return data({ errors: { general: "Invalid intent" } }, { status: 400 });
-  }
 }
 
 export function HydrateFallback() {
