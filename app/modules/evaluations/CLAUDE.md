@@ -36,12 +36,21 @@ Helper: `helpers/getEvaluationCompatibleRuns.ts` — filters runs compatible wit
 | `:projectId/run-sets/:runSetId/create-evaluation`         | `containers/evaluationCreate.route.tsx`          | Creation form                |
 | `:projectId/run-sets/:runSetId/evaluations/:evaluationId` | `containers/evaluation.route.tsx`                | Detail view                  |
 
+The pages read and write through the API registered in `evaluations.api.ts` (logic in `evaluations.services.ts`):
+
+| Method | Path                                                                                  | Purpose                      |
+| ------ | ------------------------------------------------------------------------------------- | ---------------------------- |
+| GET    | `/api/projects/:projectId/run-sets/:runSetId/evaluations`                             | List (paginated, searchable) |
+| POST   | `/api/projects/:projectId/run-sets/:runSetId/evaluations`                             | Create and start             |
+| GET    | `/api/projects/:projectId/run-sets/:runSetId/evaluations/:evaluationId`               | Evaluation, runs and prompt  |
+| POST   | `/api/projects/:projectId/run-sets/:runSetId/evaluations/:evaluationId/adjudications` | Start an adjudication run    |
+
 ## Creation Flow
 
 1. User selects a **base run** (single select, left column)
 2. Compatible runs auto-populate in right column (multi-select with checkboxes)
 3. `annotationSchemaFieldCounts` shows which fields overlap and how many runs share each
-4. Payload sends `{ name, baseRun, selectedRuns }` separately — action combines into `runs: [baseRun, ...selectedRuns]`
+4. Payload sends `{ name, baseRun, selectedRuns, selectedAnnotationFields }` — `createEvaluation` combines into `runs: [baseRun, ...selectedRuns]`
 5. Server validates: runs exist, compatibility confirmed via `getEvaluationCompatibleRuns()`
 
 ## Key Helpers

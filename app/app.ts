@@ -9,6 +9,7 @@ import "~/modules/app/app.api";
 import "~/modules/authentication/authentication.api";
 import "~/modules/billing/billing.api";
 import "~/modules/codebooks/codebooks.api";
+import "~/modules/evaluations/evaluations.api";
 import "~/modules/prompts/prompts.api";
 import maintenanceMiddleware from "~/modules/systemSettings/maintenanceMiddleware";
 import "~/modules/tokens/tokens.api";
