@@ -4,7 +4,6 @@ import type { User } from "~/modules/users/users.types";
 
 declare module "express-serve-static-core" {
   interface Request {
-    files?: Record<string, unknown> | undefined;
     user?: User;
     activeTeam?: string;
   }
@@ -12,11 +11,24 @@ declare module "express-serve-static-core" {
 
 export type RouteOperation = "list" | "create" | "read" | "update" | "delete";
 
+export type UploadedFile = {
+  originalName: string;
+  mimeType: string;
+  size: number;
+  buffer: Buffer;
+};
+
+export interface FilesConfig {
+  maxFiles: number;
+  fileSizeLimit?: number;
+  mimeTypes?: string[];
+}
+
 export interface RouteItemConfig {
   param?: string;
   body?: ZodRawShape;
   query?: ZodRawShape;
-  files?: ZodRawShape;
+  files?: FilesConfig;
   middleware?: RequestHandler[];
   props?: Record<string, unknown>;
   hasCors?: boolean;
@@ -32,7 +44,7 @@ export interface ControllerMethodArgs {
   params: Record<string, string>;
   body: Record<string, unknown>;
   query: Record<string, unknown>;
-  files: Record<string, unknown>;
+  files: UploadedFile[];
   props?: Record<string, unknown>;
 }
 

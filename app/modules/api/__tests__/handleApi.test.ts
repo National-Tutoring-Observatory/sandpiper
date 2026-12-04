@@ -5,10 +5,11 @@ import handleApi from "../helpers/handleApi";
 function makeReqRes(
   parsed: unknown = {},
   params: Record<string, unknown> = {},
+  files?: unknown,
 ) {
   const req = { params, user: undefined } as unknown as Request;
   const res = {
-    locals: { parsed },
+    locals: { parsed, files },
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
   } as unknown as Response;
@@ -24,17 +25,18 @@ describe("handleApi", () => {
   it("calls the controller with parsed body/query/files and json-encodes the return", async () => {
     const method = vi.fn().mockResolvedValue({ data: { ok: true } });
     const middleware = handleApi({ method });
-    const { req, res, next } = makeReqRes({
-      body: { name: "Alice" },
-      query: { sort: "asc" },
-      files: { upload: "blob" },
-    });
+    const uploaded = [{ originalName: "a.csv" }];
+    const { req, res, next } = makeReqRes(
+      { body: { name: "Alice" }, query: { sort: "asc" } },
+      {},
+      uploaded,
+    );
     await middleware(req, res, next);
     expect(method).toHaveBeenCalledOnce();
     const [args, context] = method.mock.calls[0];
     expect(args.body).toEqual({ name: "Alice" });
     expect(args.query).toEqual({ sort: "asc" });
-    expect(args.files).toEqual({ upload: "blob" });
+    expect(args.files).toBe(uploaded);
     expect(context.req).toBe(req);
     expect(context.res).toBe(res);
     expect(res.json).toHaveBeenCalledWith({ data: { ok: true } });
@@ -141,7 +143,7 @@ describe("handleApi", () => {
     const [args] = method.mock.calls[0];
     expect(args.body).toEqual({});
     expect(args.query).toEqual({});
-    expect(args.files).toEqual({});
+    expect(args.files).toEqual([]);
     expect(res.json).toHaveBeenCalledWith({ data: "ok" });
   });
 

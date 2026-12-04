@@ -1,5 +1,9 @@
 import type { RequestHandler } from "express";
-import type { ControllerMethod, ControllerMethodArgs } from "../api.types";
+import type {
+  ControllerMethod,
+  ControllerMethodArgs,
+  UploadedFile,
+} from "../api.types";
 import getActiveTeam from "./getActiveTeam";
 import type { ParsedRequest } from "./handleValidation";
 
@@ -74,7 +78,7 @@ export default function handleRoute({
         params: getRawParams(req.params),
         body: parsed?.body ?? {},
         query: parsed?.query ?? {},
-        files: parsed?.files ?? {},
+        files: (res.locals.files as UploadedFile[] | undefined) ?? [],
       };
       if (param) {
         const paramValue = req.params[param];

@@ -177,14 +177,6 @@ export default [
   route("onboarding", "modules/authentication/containers/onboarding.route.tsx"),
   route("api/tags", "modules/tags/containers/tagsList.route.tsx"),
   route(
-    "api/humanAnnotations/:runSetId",
-    "modules/humanAnnotations/containers/humanAnnotations.route.tsx",
-  ),
-  route(
-    "api/downloadAnnotationTemplate/:runSetId",
-    "modules/humanAnnotations/containers/downloadAnnotationTemplate.route.tsx",
-  ),
-  route(
     "api/availableTeamUsers",
     "modules/users/containers/availableTeamUsers.route.tsx",
   ),

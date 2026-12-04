@@ -22,11 +22,15 @@ export default async function requestApi<T>({
   query?: ApiQuery;
   data?: unknown;
 }): Promise<T> {
+  const isFormData = data instanceof FormData;
   const response = await fetch(buildUrl(api, query), {
     method,
     headers:
-      data === undefined ? undefined : { "Content-Type": "application/json" },
-    body: data === undefined ? undefined : JSON.stringify(data),
+      data === undefined || isFormData
+        ? undefined
+        : { "Content-Type": "application/json" },
+    body:
+      data === undefined ? undefined : isFormData ? data : JSON.stringify(data),
   });
 
   const body = await response.json().catch(() => null);

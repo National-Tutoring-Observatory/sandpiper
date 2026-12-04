@@ -3,12 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import handleValidation from "../helpers/handleValidation";
 
-function makeReqRes(
-  body: unknown = {},
-  query: unknown = {},
-  files: unknown = {},
-) {
-  const req = { body, query, files } as unknown as Request;
+function makeReqRes(body: unknown = {}, query: unknown = {}) {
+  const req = { body, query } as unknown as Request;
   const res = {
     locals: {} as Record<string, unknown>,
     status: vi.fn().mockReturnThis(),
@@ -29,7 +25,6 @@ describe("handleValidation", () => {
     expect(res.locals.parsed).toEqual({
       body: { name: "Alice", age: 30 },
       query: {},
-      files: {},
     });
   });
 
@@ -88,7 +83,6 @@ describe("handleValidation", () => {
     expect(res.locals.parsed).toEqual({
       body: { name: "Alice" },
       query: {},
-      files: {},
     });
   });
 
@@ -118,7 +112,6 @@ describe("handleValidation", () => {
     expect(res.locals.parsed).toEqual({
       body: {},
       query: { sort: "asc" },
-      files: {},
     });
   });
 
@@ -149,7 +142,7 @@ describe("handleValidation", () => {
     const { req, res, next } = makeReqRes({ random: "data" });
     middleware(req, res, next);
     expect(next).toHaveBeenCalledOnce();
-    expect(res.locals.parsed).toEqual({ body: {}, query: {}, files: {} });
+    expect(res.locals.parsed).toEqual({ body: {}, query: {} });
   });
 
   it("ignores empty schema field maps", () => {
@@ -157,7 +150,7 @@ describe("handleValidation", () => {
     const { req, res, next } = makeReqRes({ x: 1 });
     middleware(req, res, next);
     expect(next).toHaveBeenCalled();
-    expect(res.locals.parsed).toEqual({ body: {}, query: {}, files: {} });
+    expect(res.locals.parsed).toEqual({ body: {}, query: {} });
   });
 
   it("combines body and query validation", () => {
@@ -171,7 +164,6 @@ describe("handleValidation", () => {
     expect(res.locals.parsed).toEqual({
       body: { name: "Alice" },
       query: { limit: "10" },
-      files: {},
     });
   });
 });
