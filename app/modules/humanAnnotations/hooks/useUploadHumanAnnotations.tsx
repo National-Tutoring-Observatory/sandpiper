@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react";
-import { useFetcher } from "react-router";
+import { useMutation } from "@tanstack/react-query";
+import { useRef } from "react";
+import { useRevalidator } from "react-router";
 import { toast } from "sonner";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import addDialog from "~/modules/dialogs/addDialog";
 import UploadHumanAnnotationsDialog from "../components/uploadHumanAnnotationsDialog";
 import type { AnnotationCsvMeta } from "../helpers/extractAnnotationCsvMeta";
@@ -12,51 +14,50 @@ interface UseUploadHumanAnnotationsOptions {
 export function useUploadHumanAnnotations({
   runSetId,
 }: UseUploadHumanAnnotationsOptions) {
-  const uploadFetcher = useFetcher();
   const toastId = useRef<string | number | null>(null);
+  const { revalidate } = useRevalidator();
 
-  useEffect(() => {
-    if (uploadFetcher.state !== "idle") return;
-    if (!uploadFetcher.data) return;
-
+  const dismissLoadingToast = () => {
     if (toastId.current) {
       toast.dismiss(toastId.current);
       toastId.current = null;
     }
+  };
 
-    if (uploadFetcher.data.success) {
+  const uploadMutation = useMutation({
+    mutationFn: (formData: FormData) =>
+      requestApi({
+        api: `/api/run-sets/${runSetId}/human-annotations`,
+        method: "POST",
+        data: formData,
+      }),
+    onSuccess: () => {
+      dismissLoadingToast();
       toast.success("Human annotations uploaded. Processing has started.");
       addDialog(null);
-    } else if (uploadFetcher.data.errors) {
-      toast.error(
-        uploadFetcher.data.errors.general || "Failed to upload annotations",
-      );
-    }
-  }, [uploadFetcher.state, uploadFetcher.data]);
+      revalidate();
+    },
+    onError: (error) => {
+      dismissLoadingToast();
+      toast.error(error.message || "Failed to upload annotations");
+    },
+  });
 
   const submitUpload = (file: File, meta: AnnotationCsvMeta) => {
     const formData = new FormData();
     formData.append(
       "body",
       JSON.stringify({
-        intent: "UPLOAD_HUMAN_CSV",
-        payload: {
-          headers: meta.headers,
-          annotators: meta.annotators,
-          sessionIds: meta.sessionIds,
-          annotationFields: meta.annotationFields,
-        },
+        headers: meta.headers,
+        annotators: meta.annotators,
+        sessionIds: meta.sessionIds,
       }),
     );
-    formData.append("file", file);
+    formData.append("files", file);
 
     toastId.current = toast.loading("Uploading human annotations...");
 
-    uploadFetcher.submit(formData, {
-      method: "POST",
-      encType: "multipart/form-data",
-      action: `/api/humanAnnotations/${runSetId}`,
-    });
+    uploadMutation.mutate(formData);
   };
 
   const openUploadHumanAnnotationsDialog = () => {
@@ -70,6 +71,6 @@ export function useUploadHumanAnnotations({
 
   return {
     openUploadHumanAnnotationsDialog,
-    isUploading: uploadFetcher.state !== "idle",
+    isUploading: uploadMutation.isPending,
   };
 }

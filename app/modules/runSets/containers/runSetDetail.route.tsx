@@ -209,7 +209,7 @@ export default function RunSetDetailRoute({ params }: Route.ComponentProps) {
   const openDownloadAnnotationTemplateDialog = () => {
     const submitDownload = (config: AnnotationTemplateConfig) => {
       const configBase64 = btoa(JSON.stringify(config));
-      const url = `/api/downloadAnnotationTemplate/${runSet._id}?config=${encodeURIComponent(configBase64)}`;
+      const url = `/api/run-sets/${runSet._id}/annotation-template?config=${encodeURIComponent(configBase64)}`;
       triggerDownload(url);
       addDialog(null);
     };

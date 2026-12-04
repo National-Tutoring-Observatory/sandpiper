@@ -7,9 +7,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { useFetcher } from "react-router";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import extractAnnotationCsvMeta, {
   type AnnotationCsvMeta,
 } from "../helpers/extractAnnotationCsvMeta";
@@ -27,13 +28,17 @@ const UploadHumanAnnotationsDialog = ({
   const [step, setStep] = useState<"SELECT" | "PREVIEW">("SELECT");
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [csvMeta, setCsvMeta] = useState<AnnotationCsvMeta | null>(null);
-  const analyzeFetcher = useFetcher<{
-    success: boolean;
-    data: AnalysisResult;
-  }>();
+  const analyzeMutation = useMutation({
+    mutationFn: (data: { headers: string[]; sessionIds: string[] }) =>
+      requestApi<{ data: AnalysisResult }>({
+        api: `/api/run-sets/${runSetId}/human-annotations/analysis`,
+        method: "POST",
+        data,
+      }),
+  });
 
-  const analysisResult = analyzeFetcher.data?.data ?? null;
-  const isAnalyzing = analyzeFetcher.state !== "idle";
+  const analysisResult = analyzeMutation.data?.data ?? null;
+  const isAnalyzing = analyzeMutation.isPending;
 
   const onDrop = async (files: File[]) => {
     const file = files[0];
@@ -44,17 +49,10 @@ const UploadHumanAnnotationsDialog = ({
     const meta = extractAnnotationCsvMeta(text);
     setCsvMeta(meta);
 
-    analyzeFetcher.submit(
-      JSON.stringify({
-        intent: "ANALYZE_HUMAN_CSV",
-        payload: { headers: meta.headers, sessionIds: meta.sessionIds },
-      }),
-      {
-        method: "POST",
-        encType: "application/json",
-        action: `/api/humanAnnotations/${runSetId}`,
-      },
-    );
+    analyzeMutation.mutate({
+      headers: meta.headers,
+      sessionIds: meta.sessionIds,
+    });
 
     setStep("PREVIEW");
   };
