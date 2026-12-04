@@ -22,7 +22,7 @@ export default function handleFiles({
       }
       accept(null, true);
     },
-  }).array("uploads", maxFiles);
+  }).array("files", maxFiles);
 
   return (req, res, next) => {
     upload(req, res, (error: unknown) => {

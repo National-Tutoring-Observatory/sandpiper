@@ -205,7 +205,7 @@ describe("getApis", () => {
       const form = new FormData();
       if (body !== undefined) form.append("body", JSON.stringify(body));
       for (const { name, type, content } of files) {
-        form.append("uploads", new File([content], name, { type }));
+        form.append("files", new File([content], name, { type }));
       }
       return form;
     }
