@@ -5,6 +5,7 @@ import { setUser } from "../../authentication/authentication.middleware";
 import type { RouteOperation } from "../api.types";
 import ROUTES from "../apis";
 import handleRoute from "./handleApi";
+import handleFiles from "./handleFiles";
 import handleValidation from "./handleValidation";
 
 type HttpMethod = "get" | "post" | "put" | "delete";
@@ -63,18 +64,19 @@ export default function getRoutes(app: Express): void {
       }
       middlewares.push(limiter);
       const bodyLimit = routeItem.bodyLimit ?? "100kb";
-      middlewares.push(
-        routeItem.hasRawBody
-          ? express.text({ type: "*/*", limit: bodyLimit })
-          : express.json({ limit: bodyLimit }),
-      );
+      if (routeItem.files) {
+        middlewares.push(handleFiles(routeItem.files));
+      } else if (routeItem.hasRawBody) {
+        middlewares.push(express.text({ type: "*/*", limit: bodyLimit }));
+      } else {
+        middlewares.push(express.json({ limit: bodyLimit }));
+      }
       middlewares.push(setUser);
       middlewares.push(...(routeItem.middleware ?? []));
       middlewares.push(
         handleValidation({
           body: routeItem.body,
           query: routeItem.query,
-          files: routeItem.files,
           shouldSkipValidation: routeItem.shouldSkipValidation,
         }),
       );

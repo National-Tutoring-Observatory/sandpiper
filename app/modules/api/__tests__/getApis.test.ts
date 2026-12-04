@@ -6,7 +6,7 @@ import { z } from "zod";
 import { UserService } from "~/modules/users/user";
 import clearDocumentDB from "../../../../test/helpers/clearDocumentDB";
 import loginUser from "../../../../test/helpers/loginUser";
-import type { ControllerMethod } from "../api.types";
+import type { ControllerMethod, FilesConfig, UploadedFile } from "../api.types";
 import ROUTES from "../apis";
 import getApis from "../helpers/getApis";
 import registerApi from "../helpers/registerApi";
@@ -195,6 +195,135 @@ describe("getApis", () => {
       body: raw,
     });
     expect(await res.json()).toEqual({ data: raw });
+  });
+
+  describe("files", () => {
+    function uploadForm(
+      files: Array<{ name: string; type: string; content: string }>,
+      body?: unknown,
+    ) {
+      const form = new FormData();
+      if (body !== undefined) form.append("body", JSON.stringify(body));
+      for (const { name, type, content } of files) {
+        form.append("uploads", new File([content], name, { type }));
+      }
+      return form;
+    }
+
+    async function registerUploadRoute(files: FilesConfig) {
+      const create = vi.fn(respondWith("ok"));
+      registerApi({
+        basePath: "/things",
+        controller: { create },
+        create: { files, body: { tags: z.array(z.string()) } },
+      });
+      return { create, baseUrl: await startApp() };
+    }
+
+    const csv = { name: "data.csv", type: "text/csv", content: "a,b" };
+
+    it("passes the files and the parsed body to the controller", async () => {
+      const { create, baseUrl } = await registerUploadRoute({ maxFiles: 2 });
+
+      const res = await fetch(`${baseUrl}/api/things`, {
+        method: "POST",
+        body: uploadForm([csv, { ...csv, name: "more.csv", content: "c,d" }], {
+          tags: ["x"],
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      const [args] = create.mock.calls[0];
+      expect(args.body).toEqual({ tags: ["x"] });
+      expect(
+        args.files.map((file: UploadedFile) => ({
+          ...file,
+          buffer: file.buffer.toString(),
+        })),
+      ).toEqual([
+        {
+          originalName: "data.csv",
+          mimeType: "text/csv",
+          size: 3,
+          buffer: "a,b",
+        },
+        {
+          originalName: "more.csv",
+          mimeType: "text/csv",
+          size: 3,
+          buffer: "c,d",
+        },
+      ]);
+    });
+
+    it("rejects a request with no files", async () => {
+      const { create, baseUrl } = await registerUploadRoute({ maxFiles: 1 });
+
+      const res = await fetch(`${baseUrl}/api/things`, {
+        method: "POST",
+        body: uploadForm([], { tags: [] }),
+      });
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.message).toBe("No files uploaded");
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("rejects more files than maxFiles", async () => {
+      const { create, baseUrl } = await registerUploadRoute({ maxFiles: 1 });
+
+      const res = await fetch(`${baseUrl}/api/things`, {
+        method: "POST",
+        body: uploadForm([csv, csv], { tags: [] }),
+      });
+
+      expect(res.status).toBe(400);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("returns 413 for a file over the size limit", async () => {
+      const { create, baseUrl } = await registerUploadRoute({
+        maxFiles: 1,
+        fileSizeLimit: 2,
+      });
+
+      const res = await fetch(`${baseUrl}/api/things`, {
+        method: "POST",
+        body: uploadForm([csv], { tags: [] }),
+      });
+
+      expect(res.status).toBe(413);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("rejects a file type that is not allowed", async () => {
+      const { create, baseUrl } = await registerUploadRoute({
+        maxFiles: 1,
+        mimeTypes: ["text/csv"],
+      });
+
+      const res = await fetch(`${baseUrl}/api/things`, {
+        method: "POST",
+        body: uploadForm([{ name: "a.png", type: "image/png", content: "x" }], {
+          tags: [],
+        }),
+      });
+
+      expect(res.status).toBe(400);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("validates the body sent alongside the files", async () => {
+      const { create, baseUrl } = await registerUploadRoute({ maxFiles: 1 });
+
+      const res = await fetch(`${baseUrl}/api/things`, {
+        method: "POST",
+        body: uploadForm([csv], { tags: "not-an-array" }),
+      });
+
+      expect(res.status).toBe(400);
+      expect(create).not.toHaveBeenCalled();
+    });
   });
 
   it("runs route middleware before the controller", async () => {

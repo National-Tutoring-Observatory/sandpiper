@@ -39,7 +39,6 @@ describe("registerApi", () => {
     expect(op?.param).toBe("");
     expect(op?.body).toEqual({});
     expect(op?.query).toEqual({});
-    expect(op?.files).toEqual({});
     expect(op?.middleware).toEqual([]);
     expect(op?.props).toEqual({});
     expect(op?.hasCors).toBe(false);

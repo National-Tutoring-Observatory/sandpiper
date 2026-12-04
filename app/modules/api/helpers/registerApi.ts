@@ -9,7 +9,6 @@ const setDefaults = (route: Route, item: RouteOperation): void => {
   routeItem.param = routeItem.param || "";
   routeItem.body = routeItem.body || {};
   routeItem.query = routeItem.query || {};
-  routeItem.files = routeItem.files || {};
   routeItem.middleware = routeItem.middleware || [];
   routeItem.props = routeItem.props || {};
   routeItem.hasCors = !!routeItem.hasCors;
