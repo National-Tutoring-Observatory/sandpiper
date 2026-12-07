@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { data, redirect, useFetcher } from "react-router";
+import { data, redirect, useFetcher, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
 import getQueryParamsFromRequest from "~/modules/app/helpers/getQueryParamsFromRequest.server";
 import { useSearchQueryParams } from "~/modules/app/hooks/useSearchQueryParams";
-import { AuditService } from "~/modules/audits/audit";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import { userIsSuperAdmin } from "~/modules/authorization/helpers/superAdmin";
+import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
 import { TeamService } from "~/modules/teams/team";
 import UserManagementAuthorization from "../authorization";
@@ -51,33 +51,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     teams.map((t) => [t._id, t.name]),
   );
 
-  const auditQueryParams = getQueryParamsFromRequest(
-    request,
-    {
-      searchValue: "",
-      currentPage: 1,
-      sort: "-createdAt",
-      filters: {},
-    },
-    { paramPrefix: "audit" },
-  );
-
-  const auditQuery = buildQueryFromParams({
-    match: { action: { $in: ["ADD_SUPERADMIN", "REMOVE_SUPERADMIN"] } },
-    queryParams: auditQueryParams,
-    searchableFields: [
-      "performedByUsername",
-      "context.targetUsername",
-      "context.reason",
-    ],
-    sortableFields: ["createdAt"],
-  });
-
-  const audits = await AuditService.paginate(auditQuery);
-
   return {
     users,
-    audits,
     currentUser: user,
     teamsByIds,
   };
@@ -276,8 +251,9 @@ export async function action({ request }: Route.ActionArgs) {
 export default function UserManagementRoute({
   loaderData,
 }: Route.ComponentProps) {
-  const { users, audits, currentUser, teamsByIds } = loaderData;
+  const { users, currentUser, teamsByIds } = loaderData;
   const fetcher = useFetcher();
+  const [searchParams] = useSearchParams();
 
   const {
     searchValue,
@@ -314,6 +290,17 @@ export default function UserManagementRoute({
     { paramPrefix: "audit" },
   );
 
+  const audits = useCache({
+    api: "/api/audits",
+    query: {
+      currentPage: auditCurrentPage,
+      searchValue: searchParams.get("auditSearchValue") || undefined,
+      sort: auditSortValue || undefined,
+      actions: "ADD_SUPERADMIN,REMOVE_SUPERADMIN",
+    },
+  });
+  const refetchAudits = audits.fetch;
+
   const breadcrumbs = [{ text: "Users" }];
 
   useEffect(() => {
@@ -324,17 +311,19 @@ export default function UserManagementRoute({
       ) {
         toast.success("User promoted to super admin");
         addDialog(null);
+        refetchAudits();
       } else if (
         fetcher.data.success &&
         fetcher.data.intent === "REVOKE_SUPER_ADMIN"
       ) {
         toast.success("Super admin status revoked");
         addDialog(null);
+        refetchAudits();
       } else if (fetcher.data.errors) {
         toast.error(fetcher.data.errors.general || "An error occurred");
       }
     }
-  }, [fetcher.state, fetcher.data]);
+  }, [fetcher.state, fetcher.data, refetchAudits]);
 
   const onAssignSuperAdminClicked =
     (targetUserId: string) => (reason: string) => {
@@ -405,11 +394,11 @@ export default function UserManagementRoute({
   return (
     <AdminUsers
       users={users.data}
-      audits={audits.data}
+      audits={audits.data ?? []}
       auditSearchValue={auditSearchValue}
       auditSortValue={auditSortValue}
       auditCurrentPage={auditCurrentPage}
-      auditTotalPages={audits.totalPages}
+      auditTotalPages={audits.totalPages ?? 1}
       currentUser={currentUser}
       breadcrumbs={breadcrumbs}
       searchValue={searchValue}
@@ -418,7 +407,7 @@ export default function UserManagementRoute({
       sortValue={sortValue}
       filtersValues={filtersValues}
       isSyncing={isSyncing}
-      isAuditSyncing={isAuditSyncing}
+      isAuditSyncing={isAuditSyncing || audits.isFetching}
       onItemActionClicked={onItemActionClicked}
       onSearchValueChanged={setSearchValue}
       onPaginationChanged={setCurrentPage}

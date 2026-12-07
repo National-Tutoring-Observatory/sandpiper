@@ -41,7 +41,7 @@ describe("adminUsers.route", () => {
       expect((res as Response).headers.get("Location")).toBe("/");
     });
 
-    it("loads all users and audit trail for super admin", async () => {
+    it("loads all users for super admin", async () => {
       const superAdmin = await UserService.create({
         username: "super-admin",
         role: "SUPER_ADMIN",
@@ -80,8 +80,6 @@ describe("adminUsers.route", () => {
       expect(result.users.data.map((u: any) => u.username)).toContain("user2");
       expect(result.users.totalPages).toBe(1);
       expect(result.users.count).toBe(3);
-      expect(result.audits.data).toBeInstanceOf(Array);
-      expect(result.audits.totalPages).toBeGreaterThanOrEqual(0);
     });
   });
 
