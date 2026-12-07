@@ -57,7 +57,7 @@ describe("sessions.route loader", () => {
     );
   });
 
-  it("returns sessions for authorized user", async () => {
+  it("returns the project and team tags for authorized user", async () => {
     const user = await UserService.create({ username: "test_user", teams: [] });
     const team = await TeamService.create({ name: "Test Team" });
 
@@ -82,7 +82,8 @@ describe("sessions.route loader", () => {
     } as any);
 
     expect(res).not.toBeInstanceOf(Response);
-    expect((res as any).sessions).toBeDefined();
+    expect((res as any).project._id).toBe(project._id);
+    expect((res as any).tags).toEqual([]);
   });
 });
 

@@ -4,12 +4,14 @@ import {
   PageHeaderLeft,
   PageHeaderRight,
 } from "@/components/ui/pageHeader";
-import { useEffect } from "react";
-import { data, Link, redirect, useFetcher, useNavigate } from "react-router";
+import { useMutation } from "@tanstack/react-query";
+import { data, Link, redirect, useNavigate } from "react-router";
 import { toast } from "sonner";
 import trackServerEvent from "~/modules/analytics/helpers/trackServerEvent.server";
 import Breadcrumbs from "~/modules/app/components/breadcrumbs";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
+import type { ApiRequestError } from "~/modules/cache/helpers/requestApi";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import insertMtmDataset from "~/modules/datasets/services/insertMtmDataset.server";
 import { FileService } from "~/modules/files/file";
 import ProjectAuthorization from "~/modules/projects/authorization";
@@ -179,28 +181,43 @@ export default function UploadFilesPageRoute({
   params,
 }: Route.ComponentProps) {
   const { project } = loaderData;
-  const fetcher = useFetcher();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (fetcher.state !== "idle") return;
-    if (!fetcher.data) return;
-    if (fetcher.data.success) {
-      if (fetcher.data.intent === "UPLOAD_FILES") {
-        toast.success("Files uploaded successfully");
-        navigate(projectFilesUrl(params.teamId, project._id));
-      } else if (fetcher.data.intent === "INSERT_MTM_DATASET") {
-        toast.success("MTM dataset is being added to your project");
-        navigate(projectUrl(params.teamId, project._id));
-      }
-    } else if (fetcher.data.errors) {
-      toast.error(
-        fetcher.data.errors.general ||
-          fetcher.data.errors.files ||
-          "Upload failed",
-      );
-    }
-  }, [fetcher.state, fetcher.data, navigate, project._id, params.teamId]);
+  const uploadMutation = useMutation<unknown, ApiRequestError, FormData>({
+    mutationFn: (formData) =>
+      requestApi({
+        api: `/api/projects/${project._id}/files`,
+        method: "POST",
+        data: formData,
+      }),
+    onSuccess: () => {
+      toast.success("Files uploaded successfully");
+      navigate(projectFilesUrl(params.teamId, project._id));
+    },
+    onError: (error) => {
+      toast.error(error.message || "Upload failed");
+    },
+  });
+
+  const mtmDatasetMutation = useMutation({
+    mutationFn: () =>
+      requestApi({
+        api: `/api/projects/${project._id}/mtm-dataset`,
+        method: "POST",
+      }),
+    onSuccess: () => {
+      toast.success("MTM dataset is being added to your project");
+      navigate(projectUrl(params.teamId, project._id));
+    },
+    onError: (error) => {
+      toast.error(error.message || "MTM dataset insertion failed");
+    },
+  });
+
+  const fileError =
+    uploadMutation.error?.code === "files"
+      ? uploadMutation.error.message
+      : undefined;
 
   const backLink = project.hasSetupProject
     ? projectFilesUrl(params.teamId, project._id)
@@ -229,7 +246,12 @@ export default function UploadFilesPageRoute({
           </Button>
         </PageHeaderRight>
       </PageHeader>
-      <UploadFilesContainer projectId={project._id} uploadFetcher={fetcher} />
+      <UploadFilesContainer
+        isUploading={uploadMutation.isPending || mtmDatasetMutation.isPending}
+        fileError={fileError}
+        onUploadFilesClicked={uploadMutation.mutate}
+        onUseMtmDatasetClicked={() => mtmDatasetMutation.mutate()}
+      />
     </div>
   );
 }

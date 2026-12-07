@@ -20,14 +20,13 @@ import map from "lodash/map";
 import { Upload } from "lucide-react";
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
-import type { FetcherWithComponents } from "react-router";
 import { Link } from "react-router";
 import Flag from "~/modules/featureFlags/components/flag";
 import SelectedTags from "~/modules/tags/components/selectedTags";
 import TagsSelectorDropdownContainer from "~/modules/tags/containers/tagsSelectorDropdown.container";
 import type { Tag } from "~/modules/tags/tags.types";
 import { SUPPORTED_FILE_TYPES } from "../constants";
-import type { FileType, UploadFilesData } from "../files.types";
+import type { FileType } from "../files.types";
 import getFileUploadAccepts from "../helpers/getFileUploadAccepts";
 import MtmDatasetBanner from "./mtmDatasetBanner";
 
@@ -37,7 +36,7 @@ export default function UploadFiles({
   isUploading,
   onDrop,
   onDeleteAcceptedFileClicked,
-  fetcher,
+  fileError,
   onUploadClick,
   onUseMtmDatasetClicked,
   selectedTags,
@@ -48,14 +47,13 @@ export default function UploadFiles({
   isUploading: boolean;
   onDrop: (acceptedFiles: File[]) => void;
   onDeleteAcceptedFileClicked: (id: string) => void;
-  fetcher: FetcherWithComponents<UploadFilesData>;
+  fileError: string | undefined;
   onUploadClick: () => void;
   onUseMtmDatasetClicked: () => void;
   selectedTags: Tag[];
   onSelectedTagsToggled: (tagId: string) => void;
 }) {
   const [activeTab, setActiveTab] = useState<FileType>("CSV");
-  const data = fetcher.data as UploadFilesData | undefined;
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: getFileUploadAccepts(SUPPORTED_FILE_TYPES),
@@ -96,9 +94,9 @@ export default function UploadFiles({
                 </p>
               )}
             </div>
-            {data?.errors?.files && (
+            {fileError && (
               <div className="text-destructive text-body space-y-1">
-                <p>{data.errors.files}</p>
+                <p>{fileError}</p>
                 <p>Check the File Instructions for the correct format.</p>
               </div>
             )}

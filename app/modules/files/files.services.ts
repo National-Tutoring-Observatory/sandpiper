@@ -86,6 +86,7 @@ export async function uploadProjectFiles(
       error instanceof Error ? error.message : "Unknown error";
     throw {
       statusCode: 400,
+      code: "files",
       message: `File processing failed: ${errorMessage}`,
     };
   }

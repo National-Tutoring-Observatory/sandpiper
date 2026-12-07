@@ -2,23 +2,26 @@ import filter from "lodash/filter";
 import includes from "lodash/includes";
 import xor from "lodash/xor";
 import { useState } from "react";
-import type { FetcherWithComponents } from "react-router";
 import { useFetcher } from "react-router";
 import type { Tag } from "~/modules/tags/tags.types";
 import UploadFiles from "../components/uploadFiles";
 import { SUPPORTED_FILE_TYPES } from "../constants";
-import type { FileType, UploadFilesData } from "../files.types";
+import type { FileType } from "../files.types";
 import getInstructionsByFileType from "../helpers/getInstructionsByFileType";
 import useFileAccumulator from "../hooks/useFileAccumulator";
 
 interface UploadFilesContainerProps {
-  projectId: string;
-  uploadFetcher: FetcherWithComponents<UploadFilesData>;
+  isUploading: boolean;
+  fileError: string | undefined;
+  onUploadFilesClicked: (formData: FormData) => void;
+  onUseMtmDatasetClicked: () => void;
 }
 
 export default function UploadFilesContainer({
-  projectId,
-  uploadFetcher,
+  isUploading,
+  fileError,
+  onUploadFilesClicked,
+  onUseMtmDatasetClicked,
 }: UploadFilesContainerProps) {
   const { acceptedFiles, addFiles, removeFile } = useFileAccumulator();
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -34,33 +37,13 @@ export default function UploadFilesContainer({
 
   const handleUpload = () => {
     const formData = new FormData();
-    formData.append(
-      "body",
-      JSON.stringify({
-        intent: "UPLOAD_PROJECT_FILES",
-        entityId: projectId,
-      }),
-    );
+    formData.append("body", JSON.stringify({ tags: selectedTags }));
 
     acceptedFiles.forEach((file) => {
       formData.append("files", file);
     });
 
-    selectedTags.forEach((tagId) => {
-      formData.append("tags", tagId);
-    });
-
-    uploadFetcher.submit(formData, {
-      method: "POST",
-      encType: "multipart/form-data",
-    });
-  };
-
-  const handleUseMtmDataset = () => {
-    uploadFetcher.submit(JSON.stringify({ intent: "INSERT_MTM_DATASET" }), {
-      method: "POST",
-      encType: "application/json",
-    });
+    onUploadFilesClicked(formData);
   };
 
   const onSelectedTagsToggled = (tagId: string) => {
@@ -75,12 +58,12 @@ export default function UploadFilesContainer({
     <UploadFiles
       acceptedFiles={acceptedFiles}
       instructionsByType={instructionsByType}
-      isUploading={uploadFetcher.state === "submitting"}
+      isUploading={isUploading}
       onDrop={addFiles}
       onDeleteAcceptedFileClicked={removeFile}
-      fetcher={uploadFetcher}
+      fileError={fileError}
       onUploadClick={handleUpload}
-      onUseMtmDatasetClicked={handleUseMtmDataset}
+      onUseMtmDatasetClicked={onUseMtmDatasetClicked}
       selectedTags={selectedTagsData}
       onSelectedTagsToggled={onSelectedTagsToggled}
     />
