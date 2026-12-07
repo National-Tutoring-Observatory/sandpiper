@@ -1,5 +1,6 @@
 import each from "lodash/each";
 import has from "lodash/has";
+import type { UploadedFile } from "~/modules/api/api.types";
 import handleLLMError from "~/modules/llm/helpers/handleLLMError";
 import LLM from "~/modules/llm/llm";
 import { getDefaultModelCode } from "~/modules/llm/modelRegistry";
@@ -18,12 +19,12 @@ export default async function getAttributeMappingFromFile({
   projectId,
   userId,
 }: {
-  file: File;
+  file: UploadedFile;
   team: string;
   projectId?: string;
   userId: string;
 }): Promise<Record<string, string>> {
-  const fileContents = await file.text();
+  const fileContents = file.buffer.toString("utf8");
 
   const fileContentsAsJSON = JSON.parse(fileContents);
 

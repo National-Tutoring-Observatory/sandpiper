@@ -142,7 +142,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     await FileService.processUploadedFiles({
       projectId: params.projectId,
-      files: uploadedFiles,
+      files: await Promise.all(
+        uploadedFiles.map(async (file) => ({
+          originalName: file.name,
+          mimeType: file.type,
+          size: file.size,
+          buffer: Buffer.from(await file.arrayBuffer()),
+        })),
+      ),
       team: project.team as string,
       userId: user._id,
       tags: tagIds,

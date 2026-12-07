@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { getPaginationParams, getTotalPages } from "~/helpers/pagination";
 import fileSchema from "~/lib/schemas/file.schema";
+import type { UploadedFile } from "~/modules/api/api.types";
 import type { FindOptions, PaginateProps } from "~/modules/common/types";
 import processUploadedFiles from "~/modules/uploads/services/processUploadedFiles.server";
 import type { File } from "./files.types";
@@ -99,7 +100,7 @@ export class FileService {
 
   static async processUploadedFiles(params: {
     projectId: string;
-    files: globalThis.File[];
+    files: UploadedFile[];
     team: string;
     userId: string;
     tags: string[];

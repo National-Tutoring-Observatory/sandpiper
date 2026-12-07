@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { UploadedFile } from "~/modules/api/api.types";
 import getAttributeMappingFromFile from "../getAttributeMappingFromFile";
 
 vi.mock("~/modules/llm/llm", () => ({
@@ -9,9 +10,14 @@ vi.mock("~/modules/llm/llm", () => ({
   },
 }));
 
-function makeFile(rows: Record<string, unknown>[]): File {
-  const content = JSON.stringify(rows);
-  return { text: () => Promise.resolve(content) } as unknown as File;
+function makeFile(rows: Record<string, unknown>[]): UploadedFile {
+  const buffer = Buffer.from(JSON.stringify(rows));
+  return {
+    originalName: "session.json",
+    mimeType: "application/json",
+    size: buffer.length,
+    buffer,
+  };
 }
 
 describe("getAttributeMappingFromFile", () => {

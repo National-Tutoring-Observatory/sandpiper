@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import type { UploadedFile } from "../../app/modules/api/api.types.js";
 import { FileService } from "../../app/modules/files/file.js";
 import { ProjectService } from "../../app/modules/projects/project.js";
 import createSessionsFromFiles from "../../app/modules/sessions/services/createSessionsFromFiles.server.js";
@@ -97,19 +98,20 @@ async function processProjectFiles(
   projectId: string,
   files: Array<{ name: string; type: string }>,
 ) {
-  // Load fixture files as File objects
-  const fixtureFiles: Array<{ file: File; type: string }> = [];
+  const fixtureFiles: Array<{ file: UploadedFile; type: string }> = [];
   for (const fileConfig of files) {
     const fixturePath = path.join(FIXTURES_DIR, fileConfig.name);
     if (fs.existsSync(fixturePath)) {
       const fileBuffer = fs.readFileSync(fixturePath);
       const mimeType =
         fileConfig.type === "JSONL" ? "application/jsonl" : "text/csv";
-      const fileObj = new File([fileBuffer], fileConfig.name, {
-        type: mimeType,
-      });
       fixtureFiles.push({
-        file: fileObj,
+        file: {
+          originalName: fileConfig.name,
+          mimeType,
+          size: fileBuffer.length,
+          buffer: fileBuffer,
+        },
         type: fileConfig.type as "CSV" | "JSONL",
       });
     }
@@ -150,7 +152,7 @@ async function processProjectFiles(
 
   for (const splitFile of splitFiles) {
     const fileResult = await FileService.create({
-      name: splitFile.name,
+      name: splitFile.originalName,
       project: projectId,
       fileType: "application/json",
       createdBy: adminUserId,
@@ -159,7 +161,7 @@ async function processProjectFiles(
     const uploadPath = getProjectFileStoragePath(
       projectId,
       fileResult._id,
-      splitFile.name,
+      splitFile.originalName,
     );
     await uploadFile({ file: splitFile, uploadPath });
 
