@@ -1,3 +1,4 @@
+import type { UploadedFile } from "~/modules/api/api.types";
 import { ProjectService } from "~/modules/projects/project";
 import getAttributeMappingFromFile from "~/modules/sessions/helpers/getAttributeMappingFromFile";
 import createSessionsFromFiles from "~/modules/sessions/services/createSessionsFromFiles.server";
@@ -12,7 +13,7 @@ export default async function processUploadedFiles({
   tags,
 }: {
   projectId: string;
-  files: File[];
+  files: UploadedFile[];
   team: string;
   userId: string;
   tags: string[];

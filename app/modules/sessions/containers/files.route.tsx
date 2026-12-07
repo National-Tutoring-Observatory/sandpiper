@@ -1,9 +1,7 @@
-import { redirect, useNavigate } from "react-router";
-import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
-import getQueryParamsFromRequest from "~/modules/app/helpers/getQueryParamsFromRequest.server";
+import { redirect, useNavigate, useSearchParams } from "react-router";
 import { useSearchQueryParams } from "~/modules/app/hooks/useSearchQueryParams";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
-import { FileService } from "~/modules/files/file";
+import useCache from "~/modules/cache/hooks/useCache";
 import ProjectAuthorization from "~/modules/projects/authorization";
 import { projectUploadFilesUrl } from "~/modules/projects/helpers/projectUrls";
 import { ProjectService } from "~/modules/projects/project";
@@ -28,31 +26,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const canUpdate = ProjectAuthorization.canUpdate(user, project);
   const isProcessing = project.isUploadingFiles || project.isConvertingFiles;
 
-  const queryParams = getQueryParamsFromRequest(request, {
-    searchValue: "",
-    currentPage: 1,
-    sort: "-createdAt",
-    filters: {},
-  });
-
-  const query = buildQueryFromParams({
-    match: { project: params.projectId },
-    queryParams,
-    searchableFields: ["name"],
-    sortableFields: ["name", "createdAt"],
-  });
-
-  const files = await FileService.paginate(query);
-
-  return { files, projectId: params.projectId, canUpdate, isProcessing };
+  return { projectId: params.projectId, canUpdate, isProcessing };
 }
 
 export default function ProjectFilesRoute({
   loaderData,
   params,
 }: Route.ComponentProps) {
-  const { files, projectId, canUpdate, isProcessing } = loaderData;
+  const { projectId, canUpdate, isProcessing } = loaderData;
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const {
     searchValue,
@@ -69,6 +52,15 @@ export default function ProjectFilesRoute({
     filters: {},
   });
 
+  const files = useCache({
+    api: `/api/projects/${projectId}/files`,
+    query: {
+      currentPage,
+      searchValue: searchParams.get("searchValue") || undefined,
+      sort: sortValue || undefined,
+    },
+  });
+
   const actions =
     canUpdate && !isProcessing
       ? [{ action: "UPLOAD_FILES", text: "Upload files" }]
@@ -82,13 +74,13 @@ export default function ProjectFilesRoute({
 
   return (
     <Files
-      files={files.data}
+      files={files.data ?? []}
       actions={actions}
       searchValue={searchValue}
       currentPage={currentPage}
-      totalPages={files.totalPages}
+      totalPages={files.totalPages ?? 1}
       sortValue={sortValue}
-      isSyncing={isSyncing}
+      isSyncing={isSyncing || files.isFetching}
       onActionClicked={onActionClicked}
       onSearchValueChanged={setSearchValue}
       onPaginationChanged={setCurrentPage}

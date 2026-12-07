@@ -66,3 +66,17 @@ export interface AnnotationFilterSettings {
   previousContextCount: number;
   nextContextCount: number;
 }
+
+export type GetSessionsInput = {
+  projectId: string;
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+  tags?: string[];
+};
+
+export type TagProjectSessionsInput = {
+  projectId: string;
+  sessions: string[];
+  tags: string[];
+};

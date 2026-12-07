@@ -5,7 +5,8 @@ import pull from "lodash/pull";
 import sampleSize from "lodash/sampleSize";
 import some from "lodash/some";
 import { useEffect, useMemo, useState } from "react";
-import { useFetcher, useParams } from "react-router";
+import { useParams } from "react-router";
+import useCache from "~/modules/cache/hooks/useCache";
 import type {
   SessionSortField,
   SortDirection,
@@ -20,24 +21,26 @@ export default function SessionSelectorContainer({
   selectedSessions: string[];
   onSelectedSessionsChanged: (sessions: SessionData[]) => void;
 }) {
-  const sessionsFetcher = useFetcher({ key: "sessionsList" });
+  const params = useParams();
+  const sessionsList = useCache({
+    api: `/api/projects/${params.projectId}/sessions-list`,
+    enabled: Boolean(params.projectId),
+  });
+  const sessions = sessionsList.data as Session[] | undefined;
   const [userSampleSize, setUserSampleSize] = useState<number | null>(null);
   const [sortField, setSortField] = useState<SessionSortField>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
-  const defaultSampleSize = sessionsFetcher.data?.sessions?.count
-    ? Math.floor(sessionsFetcher.data.sessions.count / 3) || 1
+  const defaultSampleSize = sessionsList.count
+    ? Math.floor(sessionsList.count / 3) || 1
     : 0;
   const randomSampleSize = userSampleSize ?? defaultSampleSize;
 
-  const params = useParams();
-
   const sortedSessions = useMemo(() => {
-    const sessions = sessionsFetcher.data?.sessions?.data;
     if (!sessions) return [];
     return orderBy(sessions, [sortField], [sortDirection]);
-  }, [sessionsFetcher.data?.sessions?.data, sortField, sortDirection]);
+  }, [sessions, sortField, sortDirection]);
 
   const toSessionData = (ids: string[]): SessionData[] => {
     const idSet = new Set(ids);
@@ -124,17 +127,11 @@ export default function SessionSelectorContainer({
   };
 
   useEffect(() => {
-    const queryParams = new URLSearchParams();
-    queryParams.set("project", params.projectId || "");
-    sessionsFetcher.load(`/api/sessionsList?${queryParams.toString()}`);
-  }, []);
-
-  useEffect(() => {
-    if (!sessionsFetcher.data?.sessions?.data) return;
+    if (!sessions) return;
     if (selectedSessions.length > 0) {
       onSelectedSessionsChanged(toSessionData(selectedSessions));
     }
-  }, [sessionsFetcher.data?.sessions?.data]);
+  }, [sessions]);
 
   return (
     <SessionSelector

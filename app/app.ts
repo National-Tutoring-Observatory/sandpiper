@@ -10,10 +10,13 @@ import "~/modules/audits/audits.api";
 import "~/modules/authentication/authentication.api";
 import "~/modules/billing/billing.api";
 import "~/modules/codebooks/codebooks.api";
+import "~/modules/datasets/datasets.api";
 import "~/modules/evaluations/evaluations.api";
 import "~/modules/featureFlags/featureFlags.api";
+import "~/modules/files/files.api";
 import "~/modules/humanAnnotations/humanAnnotations.api";
 import "~/modules/prompts/prompts.api";
+import "~/modules/sessions/sessions.api";
 import maintenanceMiddleware from "~/modules/systemSettings/maintenanceMiddleware";
 import "~/modules/tokens/tokens.api";
 

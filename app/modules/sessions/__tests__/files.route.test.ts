@@ -34,7 +34,7 @@ describe("files.route loader", () => {
     expect((res as Response).headers.get("Location")).toBe("/");
   });
 
-  it("returns files for authorized user", async () => {
+  it("returns the project permissions for authorized user", async () => {
     const user = await UserService.create({ username: "test_user", teams: [] });
     const team = await TeamService.create({ name: "Test Team" });
 
@@ -59,6 +59,10 @@ describe("files.route loader", () => {
     } as any);
 
     expect(res).not.toBeInstanceOf(Response);
-    expect((res as any).files).toBeDefined();
+    expect(res).toMatchObject({
+      projectId: project._id.toString(),
+      canUpdate: true,
+      isProcessing: false,
+    });
   });
 });
