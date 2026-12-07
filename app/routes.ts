@@ -200,10 +200,6 @@ export default [
   ),
   route("api/events", "modules/events/containers/events.route.tsx"),
   route("api/runsList", "modules/runs/containers/runsList.route.tsx"),
-  route(
-    "api/sessionsList",
-    "modules/sessions/containers/sessionsList.route.tsx",
-  ),
   route("api/storage", "modules/storage/containers/storage.route.tsx"),
   route(
     "api/supportArticles",

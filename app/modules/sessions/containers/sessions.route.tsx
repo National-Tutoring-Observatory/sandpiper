@@ -6,7 +6,6 @@ import type {
 import find from "lodash/find";
 import { useState } from "react";
 import {
-  data,
   redirect,
   useLoaderData,
   useRevalidator,
@@ -24,8 +23,6 @@ import type { Session } from "~/modules/sessions/sessions.types";
 import { TagService } from "~/modules/tags/tag";
 import Sessions from "../components/sessions";
 import getSessionsFilters from "../helpers/getSessionsFilters";
-import createSessionsFromFiles from "../services/createSessionsFromFiles.server";
-import tagSessions from "../services/tagSessions.server";
 import type { Route } from "./+types/sessions.route";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -48,47 +45,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   });
 
   return { project, tags };
-}
-
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  const project = await ProjectService.findOne({
-    _id: params.projectId,
-    team: params.teamId,
-  });
-  if (!project || !ProjectAuthorization.canView(user, project)) {
-    return redirect("/");
-  }
-
-  const { intent, payload = {} } = await request.json();
-
-  switch (intent) {
-    case "RE_RUN": {
-      await createSessionsFromFiles({
-        projectId: params.projectId,
-        shouldCreateSessionModels: false,
-      });
-
-      return await ProjectService.updateById(params.projectId, {
-        isConvertingFiles: true,
-      });
-    }
-    case "TAG_SESSIONS": {
-      const result = await tagSessions({
-        projectId: params.projectId,
-        teamId: params.teamId,
-        sessions: payload.sessions,
-        tags: payload.tags,
-      });
-      if (!result.success) {
-        return data({ errors: result.errors }, { status: 400 });
-      }
-      return {};
-    }
-    default:
-      return {};
-  }
 }
 
 export default function ProjectSessionsRoute() {
