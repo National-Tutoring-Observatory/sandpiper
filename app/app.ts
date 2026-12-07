@@ -6,6 +6,7 @@ import "~/modules/annotations/annotations.api";
 import getRoutes from "~/modules/api/helpers/getApis";
 import "~/modules/api/v1.api";
 import "~/modules/app/app.api";
+import "~/modules/audits/audits.api";
 import "~/modules/authentication/authentication.api";
 import "~/modules/billing/billing.api";
 import "~/modules/codebooks/codebooks.api";
