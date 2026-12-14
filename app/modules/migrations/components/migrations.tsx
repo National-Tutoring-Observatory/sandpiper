@@ -12,11 +12,9 @@ import {
 import { PageHeader, PageHeaderLeft } from "@/components/ui/pageHeader";
 import { PlayIcon } from "lucide-react";
 import React from "react";
-import { useRevalidator } from "react-router";
 import type { Breadcrumb } from "~/modules/app/app.types";
 import Breadcrumbs from "~/modules/app/components/breadcrumbs";
 import getDateString from "~/modules/app/helpers/getDateString";
-import useHandleSockets from "~/modules/app/hooks/useHandleSockets";
 
 type MigrationWithStatus = {
   id: string;
@@ -51,16 +49,6 @@ export default function Migrations({
   breadcrumbs: Breadcrumb[];
   onRunMigration: (migrationId: string) => void;
 }) {
-  const revalidator = useRevalidator();
-
-  useHandleSockets({
-    event: "migration:update",
-    matches: [{}],
-    callback: () => {
-      revalidator.revalidate();
-    },
-  });
-
   return (
     <div className="max-w-7xl p-8">
       <PageHeader>
