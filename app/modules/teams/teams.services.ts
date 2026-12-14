@@ -1,23 +1,30 @@
 import crypto from "crypto";
 import map from "lodash/map";
 import { isValidObjectId } from "mongoose";
+import trackServerEvent from "~/modules/analytics/helpers/trackServerEvent.server";
 import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
 import { userIsSuperAdmin } from "~/modules/authorization/helpers/superAdmin";
 import { TeamBillingService } from "~/modules/billing/teamBilling";
 import { UserService } from "~/modules/users/user";
+import sessionStorage from "../../../sessionStorage";
 import type { ControllerContext } from "../api/api.types";
 import TeamAuthorization from "./authorization";
 import { serializeActiveTeamCookie } from "./helpers/activeTeamCookie";
+import consumeTeamInvite from "./services/consumeTeamInvite.server";
 import { addSuperAdminToTeam } from "./services/teamUsers.server";
 import { TeamService } from "./team";
+import { TeamInviteService } from "./teamInvites";
 import type {
   AddTeamUsersInput,
+  CreateTeamInviteLinkInput,
   GetAvailableTeamsInput,
+  GetTeamInviteLinksInput,
   GetTeamsInput,
   GetTeamUsersInput,
   InviteTeamUserInput,
   RequestTeamAccessInput,
   TeamIdInput,
+  TeamInviteLinkInput,
   TeamUserInput,
   UpdateTeamInput,
   UpdateTeamUserInput,
@@ -289,4 +296,161 @@ export async function inviteTeamUser(
   });
 
   return { data: invitedUser };
+}
+
+function checkCanManageInvites(
+  teamId: string,
+  context: ControllerContext,
+  permission: "canView" | "canCreate" | "canRevoke",
+) {
+  const user = requireUser(context);
+  if (!TeamAuthorization.Invites[permission](user, teamId)) {
+    throw { statusCode: 403, message: "Access denied" };
+  }
+  return user;
+}
+
+async function getTeamInviteLink({
+  teamId,
+  inviteLinkId,
+}: TeamInviteLinkInput) {
+  const invite = isValidObjectId(inviteLinkId)
+    ? await TeamInviteService.findOne({ _id: inviteLinkId, team: teamId })
+    : null;
+  if (!invite) {
+    throw { statusCode: 404, message: "Invite link not found" };
+  }
+  return invite;
+}
+
+export async function getTeamInviteLinks(
+  {
+    teamId,
+    currentPage = 1,
+    searchValue,
+    sort = "-createdAt",
+  }: GetTeamInviteLinksInput,
+  context: ControllerContext,
+) {
+  checkCanManageInvites(teamId, context, "canView");
+
+  const query = buildQueryFromParams({
+    match: { team: teamId },
+    queryParams: { currentPage, searchValue, sort },
+    searchableFields: ["name"],
+    sortableFields: ["name", "createdAt", "usedCount"],
+  });
+
+  const { data, count, totalPages } = await TeamInviteService.paginate(query);
+
+  const creatorIds = [
+    ...new Set(data.map((invite) => invite.createdBy).filter(Boolean)),
+  ];
+  const creators = creatorIds.length
+    ? await UserService.find({ match: { _id: { $in: creatorIds } } })
+    : [];
+  const creatorsById = new Map(
+    creators.map((user) => [
+      user._id,
+      { name: user.name, username: user.username },
+    ]),
+  );
+
+  const invites = data.map((invite) => ({
+    ...invite,
+    creator: creatorsById.get(invite.createdBy) ?? null,
+  }));
+
+  return { data: invites, count, currentPage, totalPages };
+}
+
+export async function createTeamInviteLink(
+  { teamId, name, maxUses }: CreateTeamInviteLinkInput,
+  context: ControllerContext,
+) {
+  const user = checkCanManageInvites(teamId, context, "canCreate");
+
+  const invite = await TeamInviteService.create({
+    team: teamId,
+    name,
+    maxUses,
+    createdBy: user._id,
+  });
+
+  trackServerEvent({
+    name: "team_invite_link_created",
+    userId: user._id,
+    params: { team_id: teamId, max_uses: maxUses },
+  });
+
+  return { data: invite };
+}
+
+export async function getTeamInviteLinkDetails(
+  { teamId, inviteLinkId }: TeamInviteLinkInput,
+  context: ControllerContext,
+) {
+  checkCanManageInvites(teamId, context, "canView");
+  const invite = await getTeamInviteLink({ teamId, inviteLinkId });
+
+  const [signups, creator] = await Promise.all([
+    UserService.find({ match: { "teams.viaTeamInvite": invite._id } }),
+    UserService.findById(invite.createdBy),
+  ]);
+
+  return {
+    data: {
+      invite,
+      signups,
+      creatorLabel: creator?.name || creator?.username || "Unknown",
+    },
+  };
+}
+
+export async function revokeTeamInviteLink(
+  { teamId, inviteLinkId }: TeamInviteLinkInput,
+  context: ControllerContext,
+) {
+  const user = checkCanManageInvites(teamId, context, "canRevoke");
+  const invite = await getTeamInviteLink({ teamId, inviteLinkId });
+
+  const revoked = await TeamInviteService.revokeById(invite._id, user._id);
+
+  return { data: revoked };
+}
+
+export async function joinTeam(
+  { slug }: { slug: string },
+  context: ControllerContext,
+) {
+  const user = requireUser(context);
+
+  const invite = await TeamInviteService.findOne({ slug });
+  if (!invite) {
+    throw { statusCode: 404, code: "not_found", message: "Invite not found" };
+  }
+
+  const result = await consumeTeamInvite({ inviteId: invite._id, user });
+
+  if (result.status !== "success" && result.status !== "already_member") {
+    throw {
+      statusCode: 410,
+      code: result.status,
+      message: "This invite can no longer be used",
+    };
+  }
+
+  const team = await TeamService.findById(invite.team);
+  const teamName = team?.name ?? "the team";
+
+  const session = await sessionStorage.getSession(context.req.headers.cookie);
+  session.flash(
+    "flashToast",
+    result.status === "success"
+      ? `You've joined ${teamName}`
+      : `You're already a member of ${teamName}`,
+  );
+  context.res.append("Set-Cookie", await sessionStorage.commitSession(session));
+
+  return { data: { redirectTo: "/" } };
 }

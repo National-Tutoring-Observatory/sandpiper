@@ -70,3 +70,18 @@ export type InviteTeamUserInput = TeamIdInput & {
   name?: string;
   role: TeamRole;
 };
+
+export type GetTeamInviteLinksInput = TeamIdInput & {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type CreateTeamInviteLinkInput = TeamIdInput & {
+  name: string;
+  maxUses: number;
+};
+
+export type TeamInviteLinkInput = TeamIdInput & {
+  inviteLinkId: string;
+};

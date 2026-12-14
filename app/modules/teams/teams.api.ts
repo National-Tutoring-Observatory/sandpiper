@@ -2,7 +2,10 @@ import { z } from "zod";
 import registerApi from "../api/helpers/registerApi";
 import { isAuthenticated } from "../authentication/authentication.middleware";
 import availableTeamsController from "./availableTeams.controller.js";
+import joinController from "./join.controller.js";
 import teamAccessController from "./teamAccess.controller.js";
+import teamInviteLinkRevocationsController from "./teamInviteLinkRevocations.controller.js";
+import teamInviteLinksController from "./teamInviteLinks.controller.js";
 import teamsController from "./teams.controller.js";
 import { TEAM_ASSIGNMENT_OPTIONS, TEAM_ROLES } from "./teams.types";
 import teamUserInvitesController from "./teamUserInvites.controller.js";
@@ -74,6 +77,45 @@ registerApi([
       },
       middleware,
     },
+  },
+  {
+    basePath: "/teams/:teamId/invite-links",
+    controller: teamInviteLinksController,
+    list: {
+      query: {
+        currentPage: z.coerce.number().int().min(1).optional(),
+        searchValue: z.string().trim().max(100).optional(),
+        sort: z
+          .enum([
+            "name",
+            "-name",
+            "createdAt",
+            "-createdAt",
+            "usedCount",
+            "-usedCount",
+          ])
+          .optional(),
+      },
+      middleware,
+    },
+    create: {
+      body: {
+        name: z.string().trim().min(1, "Name is required").max(100),
+        maxUses: z.number().int().min(1).max(500),
+      },
+      middleware,
+    },
+    read: { param: "inviteLinkId", middleware },
+  },
+  {
+    basePath: "/teams/:teamId/invite-links/:inviteLinkId/revoke",
+    controller: teamInviteLinkRevocationsController,
+    create: { middleware },
+  },
+  {
+    basePath: "/join/:slug",
+    controller: joinController,
+    create: { middleware },
   },
   {
     basePath: "/available-teams",
