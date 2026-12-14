@@ -182,11 +182,6 @@ export default [
   ),
   route("api/teamMembers", "modules/users/containers/teamMembers.route.tsx"),
   route(
-    "api/availableTeams",
-    "modules/teams/containers/availableTeams.route.tsx",
-    { id: "availableTeams" },
-  ),
-  route(
     "api/downloads/:projectId/:runId",
     "modules/runs/containers/downloadRun.route.tsx",
   ),
@@ -205,7 +200,6 @@ export default [
     "api/supportArticles",
     "modules/support/containers/supportArticles.route.tsx",
   ),
-  route("api/teams", "modules/teams/containers/createTeam.route.tsx"),
   route(
     "api/teams/generateInviteToTeam",
     "modules/teams/containers/generateInviteToTeam.route.tsx",

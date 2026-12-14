@@ -1,6 +1,5 @@
-import get from "lodash/get";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
+import useCache from "~/modules/cache/hooks/useCache";
 import TeamsSelector from "../components/teamsSelector";
 
 export default function TeamsSelectorContainer({
@@ -12,24 +11,18 @@ export default function TeamsSelectorContainer({
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
-  const teamsFetcher = useFetcher();
+  const availableTeams = useCache({ api: "/api/available-teams" });
 
   const onToggleDropdown = (isOpen: boolean) => {
     setIsOpen(isOpen);
   };
 
-  useEffect(() => {
-    teamsFetcher.load(`/api/availableTeams`);
-  }, []);
-
-  const teams = get(teamsFetcher, "data.teams.data", []);
-
   return (
     <TeamsSelector
       selectedTeam={team}
-      teams={teams}
+      teams={availableTeams.data ?? []}
       isOpen={isOpen}
-      isLoading={teamsFetcher.state === "loading"}
+      isLoading={availableTeams.isPending}
       onToggleDropdown={onToggleDropdown}
       onTeamSelected={onTeamSelected}
     />
