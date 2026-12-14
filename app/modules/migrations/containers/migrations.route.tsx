@@ -1,9 +1,11 @@
-import { redirect, useSubmit } from "react-router";
+import { redirect } from "react-router";
+import { toast } from "sonner";
+import useHandleSockets from "~/modules/app/hooks/useHandleSockets";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import SystemAdminAuthorization from "~/modules/authorization/systemAdminAuthorization";
+import useCache from "~/modules/cache/hooks/useCache";
 import getQueue from "~/modules/queues/helpers/getQueue";
 import Migrations from "../components/migrations";
-import { MigrationService } from "../migration";
 import type { Route } from "./+types/migrations.route";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -12,9 +14,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     return redirect("/");
   }
 
-  const migrations = await MigrationService.allWithStatus();
-
-  return { migrations };
+  return {};
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -48,14 +48,26 @@ export async function action({ request }: Route.ActionArgs) {
   throw new Error("Invalid intent");
 }
 
-export default function MigrationsRoute({ loaderData }: Route.ComponentProps) {
-  const { migrations } = loaderData;
-  const submit = useSubmit();
+export default function MigrationsRoute() {
+  const migrations = useCache({ api: "/api/migrations" });
+  const refetchMigrations = migrations.fetch;
+
+  useHandleSockets({
+    event: "migration:update",
+    matches: [{}],
+    callback: () => {
+      refetchMigrations();
+    },
+  });
 
   const onRunMigration = (migrationId: string) => {
-    submit(
-      JSON.stringify({ intent: "RUN_MIGRATION", payload: { migrationId } }),
-      { method: "POST", encType: "application/json" },
+    migrations.mutate(
+      { api: `/api/migrations/${migrationId}/runs`, method: "POST" },
+      {
+        onError: (error) => {
+          toast.error(error.message || "Failed to run migration");
+        },
+      },
     );
   };
 
@@ -63,7 +75,7 @@ export default function MigrationsRoute({ loaderData }: Route.ComponentProps) {
 
   return (
     <Migrations
-      migrations={migrations}
+      migrations={migrations.data ?? []}
       breadcrumbs={breadcrumbs}
       onRunMigration={onRunMigration}
     />

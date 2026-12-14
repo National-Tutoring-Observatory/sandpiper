@@ -54,7 +54,7 @@ describe("migrations.route", () => {
       expect(res.headers.get("location")).toBe("/");
     });
 
-    it("returns migrations list for super admin", async () => {
+    it("lets super admins through", async () => {
       const user = await UserService.create({
         username: "test_user",
         role: "SUPER_ADMIN",
@@ -62,43 +62,16 @@ describe("migrations.route", () => {
 
       const cookieHeader = await loginUser(user._id);
 
-      const res = (await loader({
+      const res = await loader({
         request: new Request("http://localhost/migrations", {
           headers: { cookie: cookieHeader },
         }),
         params: {},
         unstable_pattern: "",
         context: {},
-      } as any)) as any;
+      } as any);
 
-      expect(res.migrations).toBeDefined();
-      expect(Array.isArray(res.migrations)).toBe(true);
-    });
-
-    it("includes migration status (pending/running/completed) in response", async () => {
-      const user = await UserService.create({
-        username: "test_user",
-        role: "SUPER_ADMIN",
-      });
-
-      const cookieHeader = await loginUser(user._id);
-
-      const res = (await loader({
-        request: new Request("http://localhost/migrations", {
-          headers: { cookie: cookieHeader },
-        }),
-        params: {},
-        unstable_pattern: "",
-        context: {},
-      } as any)) as any;
-
-      if (res.migrations.length > 0) {
-        const migration = res.migrations[0];
-        expect(migration.status).toBeDefined();
-        expect(["pending", "running", "completed", "failed"]).toContain(
-          migration.status,
-        );
-      }
+      expect(res).toEqual({});
     });
   });
 
