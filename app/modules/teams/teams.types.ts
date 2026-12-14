@@ -25,3 +25,21 @@ export function isTeamAssignmentOption(v: unknown): v is TeamAssignmentOption {
     (TEAM_ASSIGNMENT_OPTIONS as readonly string[]).includes(v)
   );
 }
+
+export type GetTeamsInput = {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type TeamIdInput = {
+  teamId: string;
+};
+
+export type UpdateTeamInput = TeamIdInput & {
+  name: string;
+};
+
+export type GetAvailableTeamsInput = {
+  include?: string;
+};

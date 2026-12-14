@@ -19,6 +19,7 @@ import "~/modules/migrations/migrations.api";
 import "~/modules/prompts/prompts.api";
 import "~/modules/sessions/sessions.api";
 import maintenanceMiddleware from "~/modules/systemSettings/maintenanceMiddleware";
+import "~/modules/teams/teams.api";
 import "~/modules/tokens/tokens.api";
 
 declare module "react-router" {
