@@ -43,14 +43,8 @@ describe("teamInviteLinks.route", () => {
       expect(resp.status).toBe(302);
     });
 
-    it("returns paginated invites for admins", async () => {
-      const { team, admin, cookie } = await setupAdmin();
-      await TeamInviteService.create({
-        team: team._id,
-        name: "Alpha",
-        maxUses: 5,
-        createdBy: admin._id,
-      });
+    it("lets team admins through", async () => {
+      const { team, cookie } = await setupAdmin();
       const result = (await loader({
         request: new Request(
           `http://localhost/teams/${team._id}/invite-links`,
@@ -60,8 +54,7 @@ describe("teamInviteLinks.route", () => {
         ),
         params: { teamId: team._id },
       } as any)) as any;
-      expect(result.invites.data).toHaveLength(1);
-      expect(result.invites.data[0].name).toBe("Alpha");
+      expect(result).toEqual({});
     });
   });
 

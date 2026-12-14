@@ -1,19 +1,15 @@
-import { useEffect } from "react";
 import {
   data,
   redirect,
-  useFetcher,
-  useLoaderData,
   useOutletContext,
+  useSearchParams,
 } from "react-router";
 import { toast } from "sonner";
 import trackServerEvent from "~/modules/analytics/helpers/trackServerEvent.server";
-import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
-import getQueryParamsFromRequest from "~/modules/app/helpers/getQueryParamsFromRequest.server";
 import { useSearchQueryParams } from "~/modules/app/hooks/useSearchQueryParams";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
+import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
-import { UserService } from "~/modules/users/user";
 import TeamAuthorization from "../authorization";
 import ConfirmRevokeInviteDialog from "../components/confirmRevokeInviteDialog";
 import TeamInviteLinks from "../components/teamInviteLinks";
@@ -23,40 +19,19 @@ import type { Team } from "../teams.types";
 import type { Route } from "./+types/teamInviteLinks.route";
 import CreateTeamInviteLinkDialogContainer from "./createTeamInviteLinkDialog.container";
 
+type InviteLinkCreator = { name: string; username: string };
+
+type InviteLinkWithCreator = TeamInvite & {
+  creator: InviteLinkCreator | null;
+};
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await requireAuth({ request });
   if (!TeamAuthorization.Invites.canView(user, params.teamId)) {
     return redirect(`/teams/${params.teamId}`);
   }
 
-  const queryParams = getQueryParamsFromRequest(request, {
-    searchValue: "",
-    currentPage: 1,
-    sort: "-createdAt",
-    filters: {},
-  });
-
-  const query = buildQueryFromParams({
-    match: { team: params.teamId },
-    queryParams,
-    searchableFields: ["name"],
-    sortableFields: ["name", "createdAt", "usedCount"],
-    filterableFields: [],
-  });
-
-  const invites = await TeamInviteService.paginate(query);
-
-  const creatorIds = Array.from(
-    new Set(invites.data.map((i: TeamInvite) => i.createdBy).filter(Boolean)),
-  );
-  const creators = creatorIds.length
-    ? await UserService.find({ match: { _id: { $in: creatorIds } } })
-    : [];
-  const createdByById = Object.fromEntries(
-    creators.map((u) => [u._id, { name: u.name, username: u.username }]),
-  );
-
-  return { invites, createdByById };
+  return {};
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -117,9 +92,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function TeamInviteLinksRoute() {
-  const { invites, createdByById } = useLoaderData<typeof loader>();
   const ctx = useOutletContext<{ team: Team }>();
-  const fetcher = useFetcher<typeof action>();
+  const [searchParams] = useSearchParams();
 
   const {
     searchValue,
@@ -136,19 +110,22 @@ export default function TeamInviteLinksRoute() {
     filters: {},
   });
 
-  // This route-level fetcher is only used for REVOKE. CREATE is submitted by
-  // the dialog's own fetcher, so its success is announced inside the dialog.
-  useEffect(() => {
-    if (fetcher.state !== "idle" || !fetcher.data) return;
-    if ("success" in fetcher.data && fetcher.data.success) {
-      toast.success("Invite link revoked");
-    } else if ("errors" in fetcher.data) {
-      const msg =
-        (fetcher.data as { errors: { general?: string } }).errors.general ||
-        "An error occurred";
-      toast.error(msg);
-    }
-  }, [fetcher.state, fetcher.data]);
+  const inviteLinksApi = `/api/teams/${ctx.team._id}/invite-links`;
+  const inviteLinks = useCache({
+    api: inviteLinksApi,
+    query: {
+      currentPage,
+      searchValue: searchParams.get("searchValue") || undefined,
+      sort: sortValue || undefined,
+    },
+  });
+
+  const invites = (inviteLinks.data ?? []) as InviteLinkWithCreator[];
+  const createdByById = Object.fromEntries(
+    invites
+      .filter((invite) => invite.creator)
+      .map((invite) => [invite.createdBy, invite.creator]),
+  ) as Record<string, InviteLinkCreator>;
 
   const onCreateClicked = () => {
     addDialog(<CreateTeamInviteLinkDialogContainer teamId={ctx.team._id} />);
@@ -166,12 +143,13 @@ export default function TeamInviteLinksRoute() {
       <ConfirmRevokeInviteDialog
         inviteName={invite.name}
         onConfirm={() => {
-          fetcher.submit(
-            JSON.stringify({
-              intent: "REVOKE_TEAM_INVITE_LINK",
-              payload: { inviteLinkId: invite._id },
-            }),
-            { method: "POST", encType: "application/json" },
+          inviteLinks.mutate(
+            { api: `${inviteLinksApi}/${invite._id}/revoke`, method: "POST" },
+            {
+              onSuccess: () => toast.success("Invite link revoked"),
+              onError: (error) =>
+                toast.error(error.message || "An error occurred"),
+            },
           );
         }}
       />,
@@ -180,12 +158,12 @@ export default function TeamInviteLinksRoute() {
 
   return (
     <TeamInviteLinks
-      invites={invites.data}
-      totalPages={invites.totalPages}
+      invites={invites}
+      totalPages={inviteLinks.totalPages ?? 1}
       currentPage={currentPage}
       searchValue={searchValue}
       sortValue={sortValue}
-      isSyncing={isSyncing}
+      isSyncing={isSyncing || inviteLinks.isFetching}
       createdByById={createdByById}
       onCreateClicked={onCreateClicked}
       onCopyClicked={onCopyClicked}

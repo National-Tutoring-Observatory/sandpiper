@@ -1,53 +1,43 @@
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import CreateTeamInviteLinkDialog from "../components/createTeamInviteLinkDialog";
 
 interface Props {
   teamId: string;
 }
 
-type ActionResponse =
-  | { success: true; invite: { slug: string } }
-  | { errors: { general?: string; name?: string; maxUses?: string } };
-
 export default function CreateTeamInviteLinkDialogContainer({ teamId }: Props) {
   const [name, setName] = useState("");
   const [maxUses, setMaxUses] = useState(20);
   const [hasCopied, setHasCopied] = useState(false);
-  const fetcher = useFetcher<ActionResponse>();
+  const queryClient = useQueryClient();
+  const inviteLinksApi = `/api/teams/${teamId}/invite-links`;
 
-  const isCreating = fetcher.state !== "idle";
-  const createdSlug =
-    fetcher.data && "invite" in fetcher.data ? fetcher.data.invite?.slug : null;
+  const createInviteLinkMutation = useMutation({
+    mutationFn: () =>
+      requestApi<{ data: { slug: string } }>({
+        api: inviteLinksApi,
+        method: "POST",
+        data: { name: name.trim(), maxUses },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [inviteLinksApi] });
+    },
+    onError: (error) => {
+      toast.error(error.message || "An error occurred");
+    },
+  });
+
+  const isCreating = createInviteLinkMutation.isPending;
+  const createdSlug = createInviteLinkMutation.data?.data.slug;
   const inviteLink = createdSlug
     ? `${typeof window !== "undefined" ? window.location.origin : ""}/join/${createdSlug}`
     : "";
 
-  useEffect(() => {
-    if (fetcher.state !== "idle" || !fetcher.data) return;
-    if ("errors" in fetcher.data) {
-      const msg =
-        fetcher.data.errors.general ||
-        fetcher.data.errors.name ||
-        fetcher.data.errors.maxUses ||
-        "An error occurred";
-      toast.error(msg);
-    }
-  }, [fetcher.state, fetcher.data]);
-
   const submitCreate = () => {
-    fetcher.submit(
-      JSON.stringify({
-        intent: "CREATE_TEAM_INVITE_LINK",
-        payload: { name: name.trim(), maxUses },
-      }),
-      {
-        action: `/teams/${teamId}/invite-links`,
-        method: "POST",
-        encType: "application/json",
-      },
-    );
+    createInviteLinkMutation.mutate();
   };
 
   const submitCopy = () => {

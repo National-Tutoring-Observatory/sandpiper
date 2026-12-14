@@ -1,18 +1,12 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import find from "lodash/find";
-import { useEffect } from "react";
-import {
-  data,
-  redirect,
-  useFetcher,
-  useNavigate,
-  useSearchParams,
-} from "react-router";
+import { data, redirect, useNavigate, useSearchParams } from "react-router";
 import type { StartLoginInput } from "~/modules/authentication/authentication.types";
 import Signup from "~/modules/authentication/components/signup";
 import getSessionUser from "~/modules/authentication/helpers/getSessionUser";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import getInitialCreditsAmount from "~/modules/billing/helpers/getInitialCreditsAmount.server";
+import type { ApiRequestError } from "~/modules/cache/helpers/requestApi";
 import requestApi from "~/modules/cache/helpers/requestApi";
 import sessionStorage from "../../../../sessionStorage";
 import JoinTeam from "../components/joinTeam";
@@ -113,10 +107,8 @@ export default function JoinRoute({
   params,
   loaderData,
 }: Route.ComponentProps) {
-  const fetcher = useFetcher();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const queryClient = useQueryClient();
   const loginMutation = useMutation({
     mutationFn: (data: StartLoginInput) =>
       requestApi<{ data: { redirectTo: string } }>({
@@ -129,17 +121,20 @@ export default function JoinRoute({
     },
   });
 
-  useEffect(() => {
-    if (fetcher.state === "loading") {
-      queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
-    }
-  }, [fetcher.state, queryClient]);
+  // A full page load lets the root loader show the joined message the server stored in the session.
+  const joinTeamMutation = useMutation<
+    { data: { redirectTo: string } },
+    ApiRequestError
+  >({
+    mutationFn: () =>
+      requestApi({ api: `/api/join/${params.slug}`, method: "POST" }),
+    onSuccess: ({ data }) => {
+      window.location.href = data.redirectTo;
+    },
+  });
 
   const submitJoinTeam = () => {
-    fetcher.submit(JSON.stringify({ intent: "JOIN_TEAM" }), {
-      method: "POST",
-      encType: "application/json",
-    });
+    joinTeamMutation.mutate();
   };
 
   const onSignupWithGithubClicked = () => {
@@ -150,12 +145,11 @@ export default function JoinRoute({
   };
 
   if (loaderData.isAuthenticated) {
-    const fetcherError = !fetcher.data?.ok ? fetcher.data?.error : null;
     return (
       <JoinTeam
         teamName={loaderData.teamName}
-        status={fetcherError ?? loaderData.status}
-        isSubmitting={fetcher.state !== "idle"}
+        status={joinTeamMutation.error?.code ?? loaderData.status}
+        isSubmitting={joinTeamMutation.isPending || joinTeamMutation.isSuccess}
         onJoinTeamClicked={submitJoinTeam}
         onGoHomeClicked={() => navigate("/")}
       />

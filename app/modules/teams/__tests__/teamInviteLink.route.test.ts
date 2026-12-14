@@ -37,7 +37,7 @@ describe("teamInviteLink.route", () => {
     expect(resp.status).toBe(302);
   });
 
-  it("returns invite + signups for the owning team", async () => {
+  it("lets admins of the owning team through", async () => {
     const team = await TeamService.create({ name: "T" });
     const admin = await UserService.create({
       username: "admin",
@@ -49,10 +49,6 @@ describe("teamInviteLink.route", () => {
       maxUses: 5,
       createdBy: admin._id,
     });
-    await UserService.create({
-      username: "signup1",
-      teams: [{ team: team._id, role: "MEMBER", viaTeamInvite: invite._id }],
-    });
     const cookie = await loginUser(admin._id);
 
     const result = (await loader({
@@ -63,9 +59,7 @@ describe("teamInviteLink.route", () => {
       params: { teamId: team._id, inviteLinkId: invite._id },
     } as any)) as any;
 
-    expect(result.invite._id).toBe(invite._id);
-    expect(result.signups).toHaveLength(1);
-    expect(result.signups[0].username).toBe("signup1");
+    expect(result).toEqual({});
   });
 
   it("revokes via action and writes revokedBy", async () => {
