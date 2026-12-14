@@ -201,10 +201,6 @@ export default [
     "modules/support/containers/supportArticles.route.tsx",
   ),
   route(
-    "api/teams/generateInviteToTeam",
-    "modules/teams/containers/generateInviteToTeam.route.tsx",
-  ),
-  route(
     "auth/callback/:provider",
     "modules/authentication/containers/authCallback.route.tsx",
   ),
