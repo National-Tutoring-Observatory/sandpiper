@@ -6,6 +6,7 @@ import joinController from "./join.controller.js";
 import teamAccessController from "./teamAccess.controller.js";
 import teamInviteLinkRevocationsController from "./teamInviteLinkRevocations.controller.js";
 import teamInviteLinksController from "./teamInviteLinks.controller.js";
+import teamProjectsController from "./teamProjects.controller.js";
 import teamsController from "./teams.controller.js";
 import { TEAM_ASSIGNMENT_OPTIONS, TEAM_ROLES } from "./teams.types";
 import teamUserInvitesController from "./teamUserInvites.controller.js";
@@ -116,6 +117,24 @@ registerApi([
     basePath: "/join/:slug",
     controller: joinController,
     create: { middleware },
+  },
+  {
+    basePath: "/teams/:teamId/projects",
+    controller: teamProjectsController,
+    list: {
+      query: {
+        currentPage: z.coerce.number().int().min(1).optional(),
+        searchValue: z.string().trim().max(100).optional(),
+        sort: z.enum(["name", "-name", "createdAt", "-createdAt"]).optional(),
+      },
+      middleware,
+    },
+    create: {
+      body: {
+        name: z.string().trim().min(1, "Project name is required"),
+      },
+      middleware,
+    },
   },
   {
     basePath: "/available-teams",

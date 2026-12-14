@@ -85,3 +85,13 @@ export type CreateTeamInviteLinkInput = TeamIdInput & {
 export type TeamInviteLinkInput = TeamIdInput & {
   inviteLinkId: string;
 };
+
+export type GetTeamProjectsInput = TeamIdInput & {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type CreateTeamProjectInput = TeamIdInput & {
+  name: string;
+};

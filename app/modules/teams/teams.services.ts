@@ -1,10 +1,13 @@
 import crypto from "crypto";
+import escapeRegExp from "lodash/escapeRegExp";
 import map from "lodash/map";
 import { isValidObjectId } from "mongoose";
 import trackServerEvent from "~/modules/analytics/helpers/trackServerEvent.server";
 import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
 import { userIsSuperAdmin } from "~/modules/authorization/helpers/superAdmin";
 import { TeamBillingService } from "~/modules/billing/teamBilling";
+import ProjectAuthorization from "~/modules/projects/authorization";
+import { ProjectService } from "~/modules/projects/project";
 import { UserService } from "~/modules/users/user";
 import sessionStorage from "../../../sessionStorage";
 import type { ControllerContext } from "../api/api.types";
@@ -17,8 +20,10 @@ import { TeamInviteService } from "./teamInvites";
 import type {
   AddTeamUsersInput,
   CreateTeamInviteLinkInput,
+  CreateTeamProjectInput,
   GetAvailableTeamsInput,
   GetTeamInviteLinksInput,
+  GetTeamProjectsInput,
   GetTeamsInput,
   GetTeamUsersInput,
   InviteTeamUserInput,
@@ -453,4 +458,56 @@ export async function joinTeam(
   context.res.append("Set-Cookie", await sessionStorage.commitSession(session));
 
   return { data: { redirectTo: "/" } };
+}
+
+export async function getTeamProjects(
+  { teamId, currentPage = 1, searchValue, sort = "name" }: GetTeamProjectsInput,
+  context: ControllerContext,
+) {
+  const user = requireUser(context);
+  if (!TeamAuthorization.canView(user, teamId)) {
+    throw { statusCode: 403, message: "Access denied" };
+  }
+
+  const query = buildQueryFromParams({
+    match: { team: teamId },
+    queryParams: { currentPage, searchValue, sort },
+    searchableFields: ["name"],
+    sortableFields: ["name", "createdAt"],
+  });
+
+  const { data, count, totalPages } = await ProjectService.paginate(query);
+  return { data, count, currentPage, totalPages };
+}
+
+export async function createTeamProject(
+  { teamId, name }: CreateTeamProjectInput,
+  context: ControllerContext,
+) {
+  const user = requireUser(context);
+  if (!ProjectAuthorization.canCreate(user, teamId)) {
+    throw {
+      statusCode: 403,
+      message: "You do not have permission to create projects in this team",
+    };
+  }
+
+  const existingProject = await ProjectService.findOne({
+    name: { $regex: new RegExp(`^${escapeRegExp(name)}$`, "i") },
+    team: teamId,
+  });
+  if (existingProject) {
+    throw {
+      statusCode: 409,
+      message: "A project with this name already exists",
+    };
+  }
+
+  const project = await ProjectService.create({
+    name,
+    team: teamId,
+    createdBy: user._id,
+  });
+
+  return { data: project };
 }
