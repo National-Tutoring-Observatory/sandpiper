@@ -1,4 +1,4 @@
-import { data, redirect } from "react-router";
+import { redirect } from "react-router";
 import { toast } from "sonner";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import useCache from "~/modules/cache/hooks/useCache";
@@ -24,30 +24,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!invite) return redirect(`/teams/${params.teamId}/invite-links`);
 
   return {};
-}
-
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  if (!TeamAuthorization.Invites.canRevoke(user, params.teamId)) {
-    return data({ errors: { general: "Forbidden" } }, { status: 403 });
-  }
-
-  const { intent } = await request.json();
-  if (intent !== "REVOKE_TEAM_INVITE_LINK") {
-    return data({ errors: { intent: "Invalid intent" } }, { status: 400 });
-  }
-
-  const invite = await TeamInviteService.findOne({
-    _id: params.inviteLinkId,
-    team: params.teamId,
-  });
-  if (!invite) {
-    return data({ errors: { general: "Not found" } }, { status: 404 });
-  }
-
-  const updated = await TeamInviteService.revokeById(invite._id, user._id);
-  return data({ success: true, invite: updated });
 }
 
 export default function TeamInviteLinkRoute({ params }: Route.ComponentProps) {

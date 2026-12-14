@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { UserService } from "~/modules/users/user";
 import clearDocumentDB from "../../../../test/helpers/clearDocumentDB";
 import loginUser from "../../../../test/helpers/loginUser";
-import { action, loader } from "../containers/teamInviteLink.route";
+import { loader } from "../containers/teamInviteLink.route";
 import { TeamService } from "../team";
 import { TeamInviteService } from "../teamInvites";
 
@@ -60,36 +60,5 @@ describe("teamInviteLink.route", () => {
     } as any)) as any;
 
     expect(result).toEqual({});
-  });
-
-  it("revokes via action and writes revokedBy", async () => {
-    const team = await TeamService.create({ name: "T" });
-    const admin = await UserService.create({
-      username: "admin",
-      teams: [{ team: team._id, role: "ADMIN" }],
-    });
-    const invite = await TeamInviteService.create({
-      team: team._id,
-      name: "Revoke",
-      maxUses: 5,
-      createdBy: admin._id,
-    });
-    const cookie = await loginUser(admin._id);
-
-    await action({
-      request: new Request(
-        `http://localhost/teams/${team._id}/invite-links/${invite._id}`,
-        {
-          method: "POST",
-          headers: { cookie, "content-type": "application/json" },
-          body: JSON.stringify({ intent: "REVOKE_TEAM_INVITE_LINK" }),
-        },
-      ),
-      params: { teamId: team._id, inviteLinkId: invite._id },
-    } as any);
-
-    const updated = await TeamInviteService.findById(invite._id);
-    expect(updated?.revokedAt).toBeDefined();
-    expect(updated?.revokedBy).toBe(admin._id);
   });
 });

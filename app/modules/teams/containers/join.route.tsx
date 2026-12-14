@@ -1,17 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import find from "lodash/find";
-import { data, redirect, useNavigate, useSearchParams } from "react-router";
+import { redirect, useNavigate, useSearchParams } from "react-router";
 import type { StartLoginInput } from "~/modules/authentication/authentication.types";
 import Signup from "~/modules/authentication/components/signup";
 import getSessionUser from "~/modules/authentication/helpers/getSessionUser";
-import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import getInitialCreditsAmount from "~/modules/billing/helpers/getInitialCreditsAmount.server";
 import type { ApiRequestError } from "~/modules/cache/helpers/requestApi";
 import requestApi from "~/modules/cache/helpers/requestApi";
-import sessionStorage from "../../../../sessionStorage";
 import JoinTeam from "../components/joinTeam";
 import getTeamInviteStatus from "../helpers/getTeamInviteStatus";
-import consumeTeamInvite from "../services/consumeTeamInvite.server";
 import { TeamService } from "../team";
 import { TeamInviteService } from "../teamInvites";
 import type { Route } from "./+types/join.route";
@@ -66,41 +63,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     teamName: team?.name ?? null,
     initialCredits,
   };
-}
-
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  const payload = await request.json();
-  if (payload.intent !== "JOIN_TEAM") {
-    return data({ errors: { general: "Invalid intent" } }, { status: 400 });
-  }
-
-  const invite = await TeamInviteService.findOne({ slug: params.slug });
-  if (!invite) {
-    return data({ ok: false, error: "not_found" }, { status: 404 });
-  }
-
-  const result = await consumeTeamInvite({ inviteId: invite._id, user });
-
-  if (result.status === "success" || result.status === "already_member") {
-    const team = await TeamService.findById(invite.team);
-    const teamName = team?.name ?? "the team";
-    const session = await sessionStorage.getSession(
-      request.headers.get("cookie"),
-    );
-    session.flash(
-      "flashToast",
-      result.status === "success"
-        ? `You've joined ${teamName}`
-        : `You're already a member of ${teamName}`,
-    );
-    throw redirect("/", {
-      headers: { "Set-Cookie": await sessionStorage.commitSession(session) },
-    });
-  }
-
-  return data({ ok: false, error: result.status }, { status: 410 });
 }
 
 export default function JoinRoute({
