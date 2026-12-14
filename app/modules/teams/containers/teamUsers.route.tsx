@@ -5,15 +5,14 @@ import { useContext } from "react";
 import {
   data,
   redirect,
-  useLoaderData,
   useOutletContext,
-  useSubmit,
+  useSearchParams,
 } from "react-router";
-import buildQueryFromParams from "~/modules/app/helpers/buildQueryFromParams";
-import getQueryParamsFromRequest from "~/modules/app/helpers/getQueryParamsFromRequest.server";
+import { toast } from "sonner";
 import { useSearchQueryParams } from "~/modules/app/hooks/useSearchQueryParams";
 import { AuthenticationContext } from "~/modules/authentication/authentication.context";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
+import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
 import { UserService } from "~/modules/users/user";
 import type { User, UserTeam } from "~/modules/users/users.types";
@@ -34,23 +33,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return redirect("/");
   }
 
-  const queryParams = getQueryParamsFromRequest(request, {
-    searchValue: "",
-    currentPage: 1,
-    sort: "username",
-    filters: {},
-  });
-
-  const query = buildQueryFromParams({
-    match: { "teams.team": params.teamId },
-    queryParams,
-    searchableFields: ["username"],
-    sortableFields: ["username", "createdAt"],
-    filterableFields: [],
-  });
-
-  const result = await UserService.find({ match: query.match });
-  return { users: { data: result, totalPages: 1, total: result.length } };
+  return {};
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -127,13 +110,20 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function TeamUsersRoute() {
-  const data = useLoaderData<typeof loader>();
   const ctx = useOutletContext<{ team: Team }>();
-  const submit = useSubmit();
   const user = useContext(AuthenticationContext) as User;
   const queryClient = useQueryClient();
-  const refreshUser = () =>
+  const [searchParams] = useSearchParams();
+  const teamUsersApi = `/api/teams/${ctx.team._id}/users`;
+
+  const refreshUser = () => {
     queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/available-teams"] });
+  };
+
+  const showError = (error: Error) => {
+    toast.error(error.message || "An error occurred");
+  };
 
   const {
     searchValue,
@@ -152,12 +142,20 @@ export default function TeamUsersRoute() {
     filters: {},
   });
 
+  const teamUsers = useCache({
+    api: teamUsersApi,
+    query: {
+      searchValue: searchParams.get("searchValue") || undefined,
+      sort: sortValue || undefined,
+    },
+  });
+
   const onAddUsersClicked = (
     users: Array<{ userId: string; role: TeamRole }>,
   ) => {
-    submit(
-      JSON.stringify({ intent: "ADD_USERS_TO_TEAM", payload: { users } }),
-      { method: "PUT", encType: "application/json" },
+    teamUsers.mutate(
+      { method: "POST", data: { users } },
+      { onError: showError },
     );
   };
 
@@ -165,13 +163,14 @@ export default function TeamUsersRoute() {
     reason: string,
     option: TeamAssignmentOption,
   ) => {
-    submit(
-      JSON.stringify({
-        intent: "ADD_SUPERADMIN_TO_TEAM",
-        payload: { reason, option },
-      }),
-      { method: "PUT", encType: "application/json" },
-    ).then(refreshUser);
+    teamUsers.mutate(
+      {
+        api: `/api/teams/${ctx.team._id}/super-admin-access`,
+        method: "POST",
+        data: { reason, option },
+      },
+      { onSuccess: refreshUser, onError: showError },
+    );
   };
 
   const onAddSuperAdminToTeamButtonClicked = () => {
@@ -196,26 +195,24 @@ export default function TeamUsersRoute() {
   };
 
   const onChangeUserRoleClicked = (targetUser: User, newRole: TeamRole) => {
-    submit(
-      JSON.stringify({
-        intent: "UPDATE_USER_ROLE",
-        payload: { userId: targetUser._id, role: newRole },
-      }),
-      { method: "PUT", encType: "application/json" },
-    ).then(refreshUser);
+    teamUsers.mutate(
+      {
+        api: `${teamUsersApi}/${targetUser._id}`,
+        method: "PUT",
+        data: { role: newRole },
+      },
+      { onSuccess: refreshUser, onError: showError },
+    );
   };
 
   const onRemoveUserFromTeamClicked = (userId: string) => {
     addDialog(
       <ConfirmRemoveUserDialog
         onConfirm={() => {
-          submit(
-            JSON.stringify({
-              intent: "REMOVE_USER_FROM_TEAM",
-              payload: { userId },
-            }),
-            { method: "PUT", encType: "application/json" },
-          ).then(refreshUser);
+          teamUsers.mutate(
+            { api: `${teamUsersApi}/${userId}`, method: "DELETE" },
+            { onSuccess: refreshUser, onError: showError },
+          );
         }}
       />,
     );
@@ -242,7 +239,7 @@ export default function TeamUsersRoute() {
     id: string;
     action: string;
   }) => {
-    const targetUser = find(data.users.data, { _id: id });
+    const targetUser = find(users, { _id: id });
     if (!targetUser) return null;
     switch (action) {
       case "REMOVE":
@@ -256,6 +253,8 @@ export default function TeamUsersRoute() {
         break;
     }
   };
+
+  const users = (teamUsers.data ?? []) as User[];
 
   const onSearchValueChanged = (searchValue: string) => {
     setSearchValue(searchValue);
@@ -273,8 +272,6 @@ export default function TeamUsersRoute() {
     setSortValue(sortValue);
   };
 
-  const users = data.users.data ?? [];
-
   return (
     <TeamUsers
       users={users}
@@ -282,10 +279,10 @@ export default function TeamUsersRoute() {
       user={user}
       searchValue={searchValue}
       currentPage={currentPage}
-      totalPages={data.users.totalPages}
+      totalPages={1}
       filtersValues={filtersValues}
       sortValue={sortValue}
-      isSyncing={isSyncing}
+      isSyncing={isSyncing || teamUsers.isFetching}
       onActionClicked={onActionClicked}
       onItemActionClicked={onItemActionClicked}
       onSearchValueChanged={onSearchValueChanged}

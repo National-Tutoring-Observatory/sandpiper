@@ -43,3 +43,30 @@ export type UpdateTeamInput = TeamIdInput & {
 export type GetAvailableTeamsInput = {
   include?: string;
 };
+
+export type GetTeamUsersInput = TeamIdInput & {
+  searchValue?: string;
+  sort?: string;
+};
+
+export type AddTeamUsersInput = TeamIdInput & {
+  users: { userId: string; role: TeamRole }[];
+};
+
+export type TeamUserInput = TeamIdInput & {
+  userId: string;
+};
+
+export type UpdateTeamUserInput = TeamUserInput & {
+  role: TeamRole;
+};
+
+export type RequestTeamAccessInput = TeamIdInput & {
+  reason: string;
+  option: TeamAssignmentOption;
+};
+
+export type InviteTeamUserInput = TeamIdInput & {
+  name?: string;
+  role: TeamRole;
+};

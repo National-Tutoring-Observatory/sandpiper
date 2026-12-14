@@ -1,5 +1,7 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useFetcher } from "react-router";
+import { toast } from "sonner";
+import requestApi from "~/modules/cache/helpers/requestApi";
 
 import InviteUserToTeamDialog from "../components/inviteUserToTeamDialog";
 
@@ -11,10 +13,29 @@ export default function InviteUserToTeamDialogContainer({
   const [role, setRole] = useState("MEMBER");
   const [name, setName] = useState("");
   const [hasCopiedInviteLink, setHasCopiedInviteLink] = useState(false);
-  const [isGeneratingInviteLink, setIsGeneratingInviteLink] = useState(false);
-  const fetcher = useFetcher();
+  const queryClient = useQueryClient();
 
-  let inviteLink: string = "";
+  const generateInviteMutation = useMutation({
+    mutationFn: () =>
+      requestApi<{ data: { inviteId: string } }>({
+        api: `/api/teams/${teamId}/user-invites`,
+        method: "POST",
+        data: { role, name },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [`/api/teams/${teamId}/users`],
+      });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Could not generate invite link");
+    },
+  });
+
+  const inviteId = generateInviteMutation.data?.data.inviteId;
+  const inviteLink = inviteId
+    ? `${window.location.origin}/invite/${inviteId}`
+    : "";
 
   const onRoleChanged = (role: string) => {
     setRole(role);
@@ -25,22 +46,7 @@ export default function InviteUserToTeamDialogContainer({
   };
 
   const onGenerateInviteLinkClicked = () => {
-    setIsGeneratingInviteLink(true);
-    fetcher.submit(
-      JSON.stringify({
-        intent: "GENERATE_INVITE_LINK",
-        payload: {
-          teamId,
-          role,
-          name,
-        },
-      }),
-      {
-        action: "/api/teams/generateInviteToTeam",
-        method: "POST",
-        encType: "application/json",
-      },
-    );
+    generateInviteMutation.mutate();
   };
 
   const onCopyInviteClicked = () => {
@@ -48,17 +54,15 @@ export default function InviteUserToTeamDialogContainer({
     setHasCopiedInviteLink(true);
   };
 
-  if (fetcher.data && fetcher.data.data && fetcher.data.data.inviteId) {
-    inviteLink = `${window.location.origin}/invite/${fetcher.data.data.inviteId}`;
-  }
-
   return (
     <InviteUserToTeamDialog
       role={role}
       name={name}
       inviteLink={inviteLink}
       hasCopiedInviteLink={hasCopiedInviteLink}
-      isGeneratingInviteLink={isGeneratingInviteLink}
+      isGeneratingInviteLink={
+        generateInviteMutation.isPending || generateInviteMutation.isSuccess
+      }
       onRoleChanged={onRoleChanged}
       onGenerateInviteLinkClicked={onGenerateInviteLinkClicked}
       onCopyInviteClicked={onCopyInviteClicked}

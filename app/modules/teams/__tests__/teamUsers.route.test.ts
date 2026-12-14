@@ -48,31 +48,12 @@ describe("teamUsers.route", () => {
       expect((res as Response).headers.get("Location")).toBe("/");
     });
 
-    it("returns team users filtered by team id", async () => {
+    it("lets super admins through", async () => {
       const team = await TeamService.create({ name: "test-team" });
-
       const admin = await UserService.create({
         username: "admin",
         role: "SUPER_ADMIN",
         githubId: 1,
-      });
-
-      await UserService.create({
-        username: "user1",
-        githubId: 2,
-        teams: [{ team: team._id, role: "ADMIN" }],
-      });
-
-      await UserService.create({
-        username: "user2",
-        githubId: 3,
-        teams: [{ team: team._id, role: "ADMIN" }],
-      });
-
-      // Create user not in this team
-      await UserService.create({
-        username: "user3",
-        githubId: 4,
       });
 
       const cookieHeader = await loginUser(admin._id);
@@ -86,11 +67,7 @@ describe("teamUsers.route", () => {
         context: {},
       } as any);
 
-      if (result instanceof Response)
-        throw new Error("Expected data, got Response");
-      expect(result.users.data).toHaveLength(2);
-      expect(result.users.data.map((u: any) => u.username)).toContain("user1");
-      expect(result.users.data.map((u: any) => u.username)).toContain("user2");
+      expect(result).toEqual({});
     });
   });
 
