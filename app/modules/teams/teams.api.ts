@@ -14,7 +14,7 @@ import teamUsersController from "./teamUsers.controller.js";
 
 const middleware = [isAuthenticated];
 
-const teamName = z.string().trim().min(1, "Team name is required").max(100);
+const teamName = z.string().trim().min(1, "Team name is required");
 
 const objectId = z.string().regex(/^[a-f0-9]{24}$/);
 
@@ -62,7 +62,7 @@ registerApi([
     controller: teamAccessController,
     create: {
       body: {
-        reason: z.string().trim().min(1, "Reason is required").max(500),
+        reason: z.string().trim().min(1, "Reason is required"),
         option: z.enum(TEAM_ASSIGNMENT_OPTIONS),
       },
       middleware,
@@ -73,7 +73,7 @@ registerApi([
     controller: teamUserInvitesController,
     create: {
       body: {
-        name: z.string().trim().max(100).optional(),
+        name: z.string().trim().optional(),
         role,
       },
       middleware,
