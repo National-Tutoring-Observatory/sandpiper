@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
+import useCache from "~/modules/cache/hooks/useCache";
 import type { User } from "~/modules/users/users.types";
 import AddUserToTeamDialog from "../components/addUserToTeamDialog";
 import type { TeamRole } from "../teams.types";
@@ -17,16 +17,10 @@ export default function AddUserToTeamDialogContainer({
   const [searchValue, setSearchValue] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const fetcher = useFetcher();
-
-  useEffect(() => {
-    const params = new URLSearchParams({
-      teamId,
-      searchValue,
-      currentPage: currentPage.toString(),
-    });
-    fetcher.load(`/api/availableTeamUsers?${params.toString()}`);
-  }, [teamId, searchValue, currentPage]);
+  const availableUsers = useCache({
+    api: `/api/teams/${teamId}/available-users`,
+    query: { currentPage, searchValue: searchValue || undefined },
+  });
 
   const onSelectUserToggled = (userId: string) => {
     setSelectedUsers((prev) => {
@@ -51,8 +45,8 @@ export default function AddUserToTeamDialogContainer({
     setCurrentPage(page);
   };
 
-  const users = (fetcher.data?.data || []) as User[];
-  const totalPages = fetcher.data?.totalPages || 1;
+  const users = (availableUsers.data ?? []) as User[];
+  const totalPages = availableUsers.totalPages ?? 1;
   const selectedCount = Object.keys(selectedUsers).length;
 
   return (
@@ -73,7 +67,7 @@ export default function AddUserToTeamDialogContainer({
       }
       onSelectUserToggled={onSelectUserToggled}
       onUserRoleChanged={onUserRoleChanged}
-      isSyncing={fetcher.state !== "idle"}
+      isSyncing={availableUsers.isFetching}
       onSearchValueChanged={onSearchValueChanged}
       onPaginationChanged={onPaginationChanged}
     />

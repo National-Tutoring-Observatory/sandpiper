@@ -41,45 +41,21 @@ describe("adminUsers.route", () => {
       expect((res as Response).headers.get("Location")).toBe("/");
     });
 
-    it("loads all users for super admin", async () => {
+    it("lets super admins through", async () => {
       const superAdmin = await UserService.create({
         username: "super-admin",
         role: "SUPER_ADMIN",
         githubId: 1,
       });
 
-      await UserService.create({
-        username: "user1",
-        role: "USER",
-        githubId: 2,
-      });
-
-      await UserService.create({
-        username: "user2",
-        role: "USER",
-        githubId: 3,
-      });
-
-      const cookieHeader = await loginUser(superAdmin._id);
-
       const result = await loader({
         request: new Request("http://localhost/userManagement", {
-          headers: { cookie: cookieHeader },
+          headers: { cookie: await loginUser(superAdmin._id) },
         }),
         params: {},
       } as any);
 
-      if (result instanceof Response)
-        throw new Error("Expected data, got Response");
-
-      expect(result.users.data).toHaveLength(3);
-      expect(result.users.data.map((u: any) => u.username)).toContain(
-        "super-admin",
-      );
-      expect(result.users.data.map((u: any) => u.username)).toContain("user1");
-      expect(result.users.data.map((u: any) => u.username)).toContain("user2");
-      expect(result.users.totalPages).toBe(1);
-      expect(result.users.count).toBe(3);
+      expect(result).toEqual({});
     });
   });
 

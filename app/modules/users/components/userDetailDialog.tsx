@@ -5,7 +5,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import getDateString from "~/modules/app/helpers/getDateString";
-import type { User } from "../users.types";
+import type { UserWithTeamNames } from "../users.types";
 
 const Field = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div className="text-body grid grid-cols-[140px_1fr] gap-2">
@@ -27,13 +27,7 @@ const Section = ({
   </div>
 );
 
-const UserDetailDialog = ({
-  user,
-  teamsByIds,
-}: {
-  user: User;
-  teamsByIds: Record<string, string>;
-}) => {
+const UserDetailDialog = ({ user }: { user: UserWithTeamNames }) => {
   return (
     <DialogContent className="flex max-h-[90vh] max-w-lg flex-col">
       <DialogHeader>
@@ -110,11 +104,7 @@ const UserDetailDialog = ({
         <Section title="Teams">
           {user.teams && user.teams.length > 0 ? (
             user.teams.map((t) => (
-              <Field
-                key={t.team}
-                label={t.role}
-                value={teamsByIds[t.team] ?? t.team}
-              />
+              <Field key={t.team} label={t.role} value={t.name ?? t.team} />
             ))
           ) : (
             <span className="text-muted-foreground text-body">No teams</span>

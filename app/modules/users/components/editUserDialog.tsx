@@ -9,10 +9,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import type { ApiRequestError } from "~/modules/cache/helpers/requestApi";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import addDialog from "~/modules/dialogs/addDialog";
-import { adminUsersUrl } from "../helpers/userUrls";
 import type { User } from "../users.types";
 
 const EditUserDialog = ({
@@ -24,26 +25,25 @@ const EditUserDialog = ({
 }) => {
   const [name, setName] = useState(user.name || "");
   const [email, setEmail] = useState(user.email || "");
-  const fetcher = useFetcher();
+  const updateUserMutation = useMutation<unknown, ApiRequestError>({
+    mutationFn: () =>
+      requestApi({
+        api: `/api/users/${user._id}`,
+        method: "PUT",
+        data: { name, email },
+      }),
+    onSuccess: () => {
+      addDialog(null);
+      onUserUpdated();
+    },
+  });
 
-  const isSubmitting = fetcher.state !== "idle";
-  const errors = fetcher.data?.errors;
-
-  useEffect(() => {
-    if (fetcher.state !== "idle") return;
-    if (!fetcher.data?.success) return;
-    addDialog(null);
-    onUserUpdated();
-  }, [fetcher.state, fetcher.data]);
+  const isSubmitting = updateUserMutation.isPending;
+  const error = updateUserMutation.error;
+  const isEmailError = error?.code === "email";
 
   const onSubmit = () => {
-    fetcher.submit(
-      JSON.stringify({
-        intent: "UPDATE_USER",
-        payload: { targetUserId: user._id, name, email },
-      }),
-      { method: "POST", encType: "application/json", action: adminUsersUrl() },
-    );
+    updateUserMutation.mutate();
   };
 
   const isSubmitButtonDisabled = isSubmitting;
@@ -81,12 +81,12 @@ const EditUserDialog = ({
             onChange={(e) => setEmail(e.target.value)}
             disabled={isSubmitting}
           />
-          {errors?.email && (
-            <p className="text-destructive text-body">{errors.email}</p>
+          {isEmailError && (
+            <p className="text-destructive text-body">{error.message}</p>
           )}
         </div>
-        {errors?.general && (
-          <p className="text-destructive text-body">{errors.general}</p>
+        {error && !isEmailError && (
+          <p className="text-destructive text-body">{error.message}</p>
         )}
       </div>
       <DialogFooter className="justify-end">
