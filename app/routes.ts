@@ -177,11 +177,6 @@ export default [
   route("onboarding", "modules/authentication/containers/onboarding.route.tsx"),
   route("api/tags", "modules/tags/containers/tagsList.route.tsx"),
   route(
-    "api/availableTeamUsers",
-    "modules/users/containers/availableTeamUsers.route.tsx",
-  ),
-  route("api/teamMembers", "modules/users/containers/teamMembers.route.tsx"),
-  route(
     "api/downloads/:projectId/:runId",
     "modules/runs/containers/downloadRun.route.tsx",
   ),
