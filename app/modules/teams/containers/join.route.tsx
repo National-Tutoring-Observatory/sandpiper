@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import find from "lodash/find";
 import { redirect, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
 import type { StartLoginInput } from "~/modules/authentication/authentication.types";
 import Signup from "~/modules/authentication/components/signup";
 import getSessionUser from "~/modules/authentication/helpers/getSessionUser";
@@ -92,6 +93,13 @@ export default function JoinRoute({
       requestApi({ api: `/api/join/${params.slug}`, method: "POST" }),
     onSuccess: ({ data }) => {
       window.location.href = data.redirectTo;
+    },
+    onError: (error) => {
+      if (error.status === 401) {
+        navigate("/signup");
+        return;
+      }
+      if (!error.code) toast.error(error.message || "An error occurred");
     },
   });
 
