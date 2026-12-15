@@ -1,13 +1,14 @@
-import { useEffect } from "react";
-import { data, redirect, useFetcher, useLoaderData } from "react-router";
+import { redirect } from "react-router";
 import { toast } from "sonner";
 import requireAuth from "~/modules/authentication/helpers/requireAuth";
+import useCache from "~/modules/cache/hooks/useCache";
 import addDialog from "~/modules/dialogs/addDialog";
-import { UserService } from "~/modules/users/user";
+import type { User } from "~/modules/users/users.types";
 import TeamAuthorization from "../authorization";
 import ConfirmRevokeInviteDialog from "../components/confirmRevokeInviteDialog";
 import TeamInviteLink from "../components/teamInviteLink";
 import { TeamInviteService } from "../teamInvites";
+import type { TeamInvite } from "../teamInvites.types";
 import type { Route } from "./+types/teamInviteLink.route";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -22,49 +23,21 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   });
   if (!invite) return redirect(`/teams/${params.teamId}/invite-links`);
 
-  const signups = await UserService.find({
-    match: { "teams.viaTeamInvite": invite._id },
-  });
-  const creator = await UserService.findById(invite.createdBy);
-  const creatorLabel = creator?.name || creator?.username || "Unknown";
-
-  return { invite, signups, creatorLabel };
+  return {};
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  if (!TeamAuthorization.Invites.canRevoke(user, params.teamId)) {
-    return data({ errors: { general: "Forbidden" } }, { status: 403 });
-  }
-
-  const { intent } = await request.json();
-  if (intent !== "REVOKE_TEAM_INVITE_LINK") {
-    return data({ errors: { intent: "Invalid intent" } }, { status: 400 });
-  }
-
-  const invite = await TeamInviteService.findOne({
-    _id: params.inviteLinkId,
-    team: params.teamId,
+export default function TeamInviteLinkRoute({ params }: Route.ComponentProps) {
+  const inviteLink = useCache({
+    api: `/api/teams/${params.teamId}/invite-links/${params.inviteLinkId}`,
   });
-  if (!invite) {
-    return data({ errors: { general: "Not found" } }, { status: 404 });
-  }
 
-  const updated = await TeamInviteService.revokeById(invite._id, user._id);
-  return data({ success: true, invite: updated });
-}
+  if (!inviteLink.data) return null;
 
-export default function TeamInviteLinkRoute() {
-  const { invite, signups, creatorLabel } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher<typeof action>();
-
-  useEffect(() => {
-    if (fetcher.state !== "idle" || !fetcher.data) return;
-    if ("success" in fetcher.data && fetcher.data.success) {
-      toast.success("Invite link revoked");
-    }
-  }, [fetcher.state, fetcher.data]);
+  const { invite, signups, creatorLabel } = inviteLink.data as {
+    invite: TeamInvite;
+    signups: User[];
+    creatorLabel: string;
+  };
 
   const onCopyClicked = () => {
     navigator.clipboard.writeText(
@@ -78,9 +51,16 @@ export default function TeamInviteLinkRoute() {
       <ConfirmRevokeInviteDialog
         inviteName={invite.name}
         onConfirm={() => {
-          fetcher.submit(
-            JSON.stringify({ intent: "REVOKE_TEAM_INVITE_LINK" }),
-            { method: "POST", encType: "application/json" },
+          inviteLink.mutate(
+            {
+              api: `/api/teams/${params.teamId}/invite-links/${invite._id}/revoke`,
+              method: "POST",
+            },
+            {
+              onSuccess: () => toast.success("Invite link revoked"),
+              onError: (error) =>
+                toast.error(error.message || "An error occurred"),
+            },
           );
         }}
       />,

@@ -25,3 +25,73 @@ export function isTeamAssignmentOption(v: unknown): v is TeamAssignmentOption {
     (TEAM_ASSIGNMENT_OPTIONS as readonly string[]).includes(v)
   );
 }
+
+export type GetTeamsInput = {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type TeamIdInput = {
+  teamId: string;
+};
+
+export type UpdateTeamInput = TeamIdInput & {
+  name: string;
+};
+
+export type GetAvailableTeamsInput = {
+  include?: string;
+};
+
+export type GetTeamUsersInput = TeamIdInput & {
+  searchValue?: string;
+  sort?: string;
+};
+
+export type AddTeamUsersInput = TeamIdInput & {
+  users: { userId: string; role: TeamRole }[];
+};
+
+export type TeamUserInput = TeamIdInput & {
+  userId: string;
+};
+
+export type UpdateTeamUserInput = TeamUserInput & {
+  role: TeamRole;
+};
+
+export type RequestTeamAccessInput = TeamIdInput & {
+  reason: string;
+  option: TeamAssignmentOption;
+};
+
+export type InviteTeamUserInput = TeamIdInput & {
+  name?: string;
+  role: TeamRole;
+};
+
+export type GetTeamInviteLinksInput = TeamIdInput & {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type CreateTeamInviteLinkInput = TeamIdInput & {
+  name: string;
+  maxUses: number;
+};
+
+export type TeamInviteLinkInput = TeamIdInput & {
+  inviteLinkId: string;
+};
+
+export type GetTeamProjectsInput = TeamIdInput & {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type CreateTeamProjectInput = TeamIdInput & {
+  name: string;
+};

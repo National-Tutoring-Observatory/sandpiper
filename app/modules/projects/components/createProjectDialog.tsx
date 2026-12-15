@@ -10,11 +10,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMutation } from "@tanstack/react-query";
 import { AlertCircleIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
+import requestApi from "~/modules/cache/helpers/requestApi";
 import addDialog from "~/modules/dialogs/addDialog";
-import { projectsUrl } from "../helpers/projectUrls";
 import type { Project } from "../projects.types";
 import ProjectNameAlert from "./projectNameAlert";
 
@@ -26,31 +26,28 @@ const CreateProjectDialog = ({
   onProjectCreated: (project: Project) => void;
 }) => {
   const [name, setName] = useState("");
-  const fetcher = useFetcher();
+  const createProjectMutation = useMutation({
+    mutationFn: () =>
+      requestApi<{ data: Project }>({
+        api: `/api/teams/${teamId}/projects`,
+        method: "POST",
+        data: { name },
+      }),
+    onSuccess: ({ data }) => {
+      addDialog(null);
+      onProjectCreated(data);
+    },
+  });
 
-  const isSubmitting = fetcher.state !== "idle";
-  const error = fetcher.data?.errors?.general;
-
-  useEffect(() => {
-    if (fetcher.state !== "idle") return;
-    if (!fetcher.data?.success) return;
-    addDialog(null);
-    onProjectCreated(fetcher.data.data);
-  }, [fetcher.state, fetcher.data]);
+  const isSubmitting = createProjectMutation.isPending;
+  const error = createProjectMutation.error?.message;
 
   const onProjectNameChanged = (event: React.ChangeEvent<HTMLInputElement>) => {
     setName(event.target.value);
   };
 
   const onSubmit = () => {
-    fetcher.submit(
-      JSON.stringify({ intent: "CREATE_PROJECT", payload: { name } }),
-      {
-        method: "POST",
-        encType: "application/json",
-        action: projectsUrl(teamId),
-      },
-    );
+    createProjectMutation.mutate();
   };
 
   const isSubmitButtonDisabled = name.trim().length < 3;

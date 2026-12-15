@@ -1,7 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { BillingPlanService } from "~/modules/billing/billingPlan";
-import { TeamBillingBalanceService } from "~/modules/billing/teamBillingBalance";
-import { TeamBillingPlanService } from "~/modules/billing/teamBillingPlan";
 import { UserService } from "~/modules/users/user";
 import clearDocumentDB from "../../../../test/helpers/clearDocumentDB";
 import expectAuthRequired from "../../../../test/helpers/expectAuthRequired";
@@ -46,10 +43,7 @@ describe("teams.route", () => {
       expect((result as Response).headers.get("Location")).toBe("/");
     });
 
-    it("returns all teams for super admin", async () => {
-      const team1 = await TeamService.create({ name: "team 1" });
-      const team2 = await TeamService.create({ name: "team 2" });
-
+    it("lets super admins through", async () => {
       const admin = await UserService.create({
         username: "admin",
         role: "SUPER_ADMIN",
@@ -58,50 +52,14 @@ describe("teams.route", () => {
 
       const cookieHeader = await loginUser(admin._id);
 
-      const result = (await loader({
+      const result = await loader({
         request: new Request("http://localhost/admin/teams", {
           headers: { cookie: cookieHeader },
         }),
         params: {},
-      } as never)) as { teams: { data: { _id: string }[] } };
+      } as never);
 
-      expect(result.teams.data).toHaveLength(2);
-      expect(result.teams.data.map((t) => t._id)).toContain(team1._id);
-      expect(result.teams.data.map((t) => t._id)).toContain(team2._id);
-    });
-
-    it("returns balances for each team when user is super admin", async () => {
-      const plan = await BillingPlanService.create({
-        name: "Standard",
-        markupRate: 1,
-        isDefault: true,
-      });
-
-      const admin = await UserService.create({
-        username: "admin",
-        role: "SUPER_ADMIN",
-        teams: [],
-      });
-
-      const team1 = await TeamService.create({ name: "team 1" });
-      const team2 = await TeamService.create({ name: "team 2" });
-
-      await TeamBillingPlanService.assignPlan(team1._id, plan._id);
-      await TeamBillingPlanService.assignPlan(team2._id, plan._id);
-      await TeamBillingBalanceService.ensureInitialized(team1._id, 50);
-
-      const cookieHeader = await loginUser(admin._id);
-
-      const result = (await loader({
-        request: new Request("http://localhost/admin/teams", {
-          headers: { cookie: cookieHeader },
-        }),
-        params: {},
-      } as never)) as { balances: Record<string, number> };
-
-      expect(result.balances).toBeDefined();
-      expect(result.balances[team1._id]).toBe(50);
-      expect(result.balances[team2._id]).toBe(0);
+      expect(result).toEqual({});
     });
   });
 });

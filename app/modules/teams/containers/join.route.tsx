@@ -1,23 +1,15 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import find from "lodash/find";
-import { useEffect } from "react";
-import {
-  data,
-  redirect,
-  useFetcher,
-  useNavigate,
-  useSearchParams,
-} from "react-router";
+import { redirect, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
 import type { StartLoginInput } from "~/modules/authentication/authentication.types";
 import Signup from "~/modules/authentication/components/signup";
 import getSessionUser from "~/modules/authentication/helpers/getSessionUser";
-import requireAuth from "~/modules/authentication/helpers/requireAuth";
 import getInitialCreditsAmount from "~/modules/billing/helpers/getInitialCreditsAmount.server";
+import type { ApiRequestError } from "~/modules/cache/helpers/requestApi";
 import requestApi from "~/modules/cache/helpers/requestApi";
-import sessionStorage from "../../../../sessionStorage";
 import JoinTeam from "../components/joinTeam";
 import getTeamInviteStatus from "../helpers/getTeamInviteStatus";
-import consumeTeamInvite from "../services/consumeTeamInvite.server";
 import { TeamService } from "../team";
 import { TeamInviteService } from "../teamInvites";
 import type { Route } from "./+types/join.route";
@@ -74,49 +66,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   };
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
-  const user = await requireAuth({ request });
-
-  const payload = await request.json();
-  if (payload.intent !== "JOIN_TEAM") {
-    return data({ errors: { general: "Invalid intent" } }, { status: 400 });
-  }
-
-  const invite = await TeamInviteService.findOne({ slug: params.slug });
-  if (!invite) {
-    return data({ ok: false, error: "not_found" }, { status: 404 });
-  }
-
-  const result = await consumeTeamInvite({ inviteId: invite._id, user });
-
-  if (result.status === "success" || result.status === "already_member") {
-    const team = await TeamService.findById(invite.team);
-    const teamName = team?.name ?? "the team";
-    const session = await sessionStorage.getSession(
-      request.headers.get("cookie"),
-    );
-    session.flash(
-      "flashToast",
-      result.status === "success"
-        ? `You've joined ${teamName}`
-        : `You're already a member of ${teamName}`,
-    );
-    throw redirect("/", {
-      headers: { "Set-Cookie": await sessionStorage.commitSession(session) },
-    });
-  }
-
-  return data({ ok: false, error: result.status }, { status: 410 });
-}
-
 export default function JoinRoute({
   params,
   loaderData,
 }: Route.ComponentProps) {
-  const fetcher = useFetcher();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const queryClient = useQueryClient();
   const loginMutation = useMutation({
     mutationFn: (data: StartLoginInput) =>
       requestApi<{ data: { redirectTo: string } }>({
@@ -129,17 +84,27 @@ export default function JoinRoute({
     },
   });
 
-  useEffect(() => {
-    if (fetcher.state === "loading") {
-      queryClient.invalidateQueries({ queryKey: ["/api/authentication"] });
-    }
-  }, [fetcher.state, queryClient]);
+  // A full page load lets the root loader show the joined message the server stored in the session.
+  const joinTeamMutation = useMutation<
+    { data: { redirectTo: string } },
+    ApiRequestError
+  >({
+    mutationFn: () =>
+      requestApi({ api: `/api/join/${params.slug}`, method: "POST" }),
+    onSuccess: ({ data }) => {
+      window.location.href = data.redirectTo;
+    },
+    onError: (error) => {
+      if (error.status === 401) {
+        navigate("/signup");
+        return;
+      }
+      if (!error.code) toast.error(error.message || "An error occurred");
+    },
+  });
 
   const submitJoinTeam = () => {
-    fetcher.submit(JSON.stringify({ intent: "JOIN_TEAM" }), {
-      method: "POST",
-      encType: "application/json",
-    });
+    joinTeamMutation.mutate();
   };
 
   const onSignupWithGithubClicked = () => {
@@ -150,12 +115,11 @@ export default function JoinRoute({
   };
 
   if (loaderData.isAuthenticated) {
-    const fetcherError = !fetcher.data?.ok ? fetcher.data?.error : null;
     return (
       <JoinTeam
         teamName={loaderData.teamName}
-        status={fetcherError ?? loaderData.status}
-        isSubmitting={fetcher.state !== "idle"}
+        status={joinTeamMutation.error?.code ?? loaderData.status}
+        isSubmitting={joinTeamMutation.isPending || joinTeamMutation.isSuccess}
         onJoinTeamClicked={submitJoinTeam}
         onGoHomeClicked={() => navigate("/")}
       />
