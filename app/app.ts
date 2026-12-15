@@ -21,6 +21,7 @@ import "~/modules/sessions/sessions.api";
 import maintenanceMiddleware from "~/modules/systemSettings/maintenanceMiddleware";
 import "~/modules/teams/teams.api";
 import "~/modules/tokens/tokens.api";
+import "~/modules/users/users.api";
 
 declare module "react-router" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type

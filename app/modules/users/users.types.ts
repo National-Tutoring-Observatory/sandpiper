@@ -30,3 +30,30 @@ export interface User {
   termsAcceptedAt?: Date;
   onboardingComplete?: boolean;
 }
+
+export type UserWithTeamNames = Omit<User, "teams"> & {
+  teams: (UserTeam & { name: string | null })[];
+};
+
+export type GetUsersInput = {
+  currentPage?: number;
+  searchValue?: string;
+  sort?: string;
+};
+
+export type UpdateUserInput = {
+  userId: string;
+  name: string;
+  email: string;
+};
+
+export type ChangeSuperAdminInput = {
+  userId: string;
+  reason: string;
+};
+
+export type GetUsersForTeamInput = {
+  teamId: string;
+  currentPage?: number;
+  searchValue?: string;
+};
