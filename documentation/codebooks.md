@@ -30,7 +30,7 @@ In the codebook editor:
 1.  **Add a Category:** Create a broad grouping (e.g., "Instructional Moves," "Student Responses").
 2.  **Add Codes:** Within each category, define specific codes (e.g., "Praise," "Scaffolding," "Probing Question").
 3.  **Write Definitions:** For each code, write a clear definition explaining what it means and when it applies.
-4.  **Add Examples:** Provide examples for each code. Each example is tagged with one of four types:
+4.  **Add Examples:** Provide examples for each code. You are responsible for de-identifying any example you copy from your data. Each example is tagged with one of four types:
 
 | Example Type  | Description                                |
 | ------------- | ------------------------------------------ |

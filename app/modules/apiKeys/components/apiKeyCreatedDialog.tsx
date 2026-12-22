@@ -30,7 +30,8 @@ const ApiKeyCreatedDialog = ({
       <DialogHeader>
         <DialogTitle>Your new API key</DialogTitle>
         <DialogDescription>
-          Use this key to authenticate requests to the API.
+          Use this key to authenticate requests to the API. You are responsible
+          for de-identifying any data you send with it.
         </DialogDescription>
       </DialogHeader>
       <Alert variant="destructive">

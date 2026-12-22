@@ -20,7 +20,7 @@ The platform supports uploading **Human Annotations** alongside LLM runs to meas
 Sandpiper is designed for a streamlined workflow, from data ingestion to analysis.
 
 1.  **Create a Project:** Start by creating a new **Project** to organize your work.
-2.  **Import Data:** Upload your tutoring data **Files**, or use the **MTM Dataset** to get started with real transcripts. The app will automatically process files and convert them into individual **Sessions**.
+2.  **Import Data:** De-identify your data first. You are responsible for this, and Sandpiper does not do it for you. Then upload your tutoring data **Files**, or use the **MTM Dataset** to get started with real transcripts. The app will automatically process files and convert them into individual **Sessions**.
 3.  **Create a Prompt:** Write a **Prompt** that instructs the LLM on what to look for in the tutoring data. Optionally, define a **Codebook** first and generate a prompt from it. Use the **Schema** section to define your desired output fields.
 4.  **Initiate a Run:** Select the sessions and prompt you wish to analyze and start a new **Run**. Choose your preferred **Annotation Type** (Per Utterance or Per Session) and LLM model.
 5.  **Compare and Evaluate:** Group runs into **Run Sets** to compare annotation quality. Upload **Human Annotations** for ground truth comparison. Use **Evaluations** to calculate Cohen's Kappa, Precision, Recall, and F1 scores.

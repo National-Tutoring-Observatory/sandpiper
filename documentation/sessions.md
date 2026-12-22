@@ -21,7 +21,7 @@ Sessions can also be created from the **Million Tutor Moves (MTM) Dataset**, all
 
 Sessions are created automatically when you upload a **File**.
 
-1.  **Import a File:** Upload a new tutoring data file to a **Project**.
+1.  **Import a File:** Upload a new tutoring data file to a **Project**. You are responsible for de-identifying it before you upload it.
 2.  **Automatic Conversion:** Sandpiper converts each file into one or more sessions in the background. You can monitor the conversion status on the project page.
 3.  **View Sessions:** Once conversion is complete, view the individual sessions listed within the project. Each session shows its name, utterance count, and input token count.
 

@@ -150,7 +150,7 @@ export default function Home({
             <Step
               icon={<ArrowUpToLine className="text-primary h-5 w-5" />}
               label="Upload"
-              sub="Import transcripts"
+              sub="Import de-identified transcripts"
               borderClass="border-primary"
             />
             <span className="text-muted-foreground mt-6 text-sm">→</span>

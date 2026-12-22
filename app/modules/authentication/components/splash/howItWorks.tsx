@@ -9,7 +9,7 @@ export function HowItWorks() {
       gradient: "linear-gradient(135deg, #A64B2A, #D8654F)",
       title: "Upload & Organize",
       description:
-        "Import your transcript or text files into a project. Sandpiper automatically converts them into structured sessions.",
+        "De-identify your transcript or text files, then import them into a project. Sandpiper automatically converts them into structured sessions.",
     },
     {
       icon: <Bot size={22} />,

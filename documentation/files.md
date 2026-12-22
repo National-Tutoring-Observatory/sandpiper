@@ -15,6 +15,8 @@ Files serve as the source material for all analysis within a **Project**. Sandpi
 
 ## How to use
 
+**Before you upload:** You are responsible for de-identifying your data. Sandpiper does not do it for you. Remove or replace names, schools, contact details and other personal information in every column of your file, including the speaker labels and `session_id`.
+
 The primary way to interact with files is through the import process.
 
 1.  **Import a New File:** Navigate to a **Project** and locate the "Upload Files" section. You can drag and drop files or click to browse.
@@ -31,4 +33,4 @@ The primary way to interact with files is through the import process.
 - **[Sessions](sessions)** — The individual tutoring interactions created from files
 - **[Transcripts](transcripts)** — The JSON format specification for file data
 - **[Projects](projects)** — The workspace that contains files
-- **[De-identification](de-identification)** — PII removal during import
+- **[De-identification](de-identification)** — What to remove from your data before you upload it

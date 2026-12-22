@@ -84,7 +84,7 @@ Export all annotation data from a run set:
 1. **Same sessions, different configs** — Compare runs that analyzed the same sessions
 2. **Consistent annotation types** — Runs must use the same annotation type
 3. **At least 2 runs** — Run sets need 2+ runs for meaningful comparison
-4. **Add human labels** — Upload ground truth for the most informative metrics
+4. **Add human labels** — Upload ground truth for the most informative metrics. You are responsible for de-identifying it first.
 5. **Descriptive names** — Name run sets by experiment (e.g., "Creative v3 Model Comparison")
 
 ## Related Concepts

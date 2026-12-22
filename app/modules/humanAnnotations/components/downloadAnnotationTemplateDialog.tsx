@@ -90,7 +90,7 @@ export default function DownloadAnnotationTemplateDialog({
           <div className="flex gap-2">
             <Input
               ref={inputRef}
-              placeholder="Annotator name"
+              placeholder="Annotator code, such as coder_1"
               value={newAnnotator}
               onChange={(e) => setNewAnnotator(e.target.value)}
               onKeyDown={(e) => {
