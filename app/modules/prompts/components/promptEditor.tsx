@@ -168,6 +168,10 @@ export default function PromptEditor({
               </Button>
             </div>
           </div>
+          <p className="text-muted-foreground text-body">
+            You are responsible for de-identifying any example you copy from
+            your data.
+          </p>
           <Textarea
             id="prompt"
             placeholder="Write your prompt here."

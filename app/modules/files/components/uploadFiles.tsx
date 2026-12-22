@@ -108,6 +108,15 @@ export default function UploadFiles({
               <CardTitle>File Instructions</CardTitle>
             </CardHeader>
             <CardContent>
+              <p className="text-body mb-4">
+                <strong>
+                  You are responsible for de-identifying your data before you
+                  upload it.
+                </strong>{" "}
+                Sandpiper does not remove names or other personal information.
+                The De-identification article in Help & Support lists what to
+                remove.
+              </p>
               <Tabs
                 value={activeTab}
                 onValueChange={(value) => setActiveTab(value as FileType)}

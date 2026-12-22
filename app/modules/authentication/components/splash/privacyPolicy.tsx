@@ -2,6 +2,7 @@ import {
   FileTextIcon,
   LockIcon,
   ShieldCheckIcon,
+  UserCheckIcon,
   XCircleIcon,
 } from "lucide-react";
 
@@ -102,6 +103,15 @@ export function PrivacyPolicy() {
             interactions, are treated as confidential research data. By
             uploading data, you explicitly acknowledge the following processing
             flows:
+          </p>
+
+          <SubHeading icon={<UserCheckIcon className="size-4" />}>
+            Your Responsibility for De-identification
+          </SubHeading>
+          <p className="text-base leading-[1.8] text-[#5D534A]">
+            You are responsible for de-identifying your data before you upload
+            it. Sandpiper does not find, mask, or remove names or other personal
+            information from the data you upload.
           </p>
 
           <SubHeading icon={<LockIcon className="size-4" />}>

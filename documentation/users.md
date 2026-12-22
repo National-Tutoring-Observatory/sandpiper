@@ -20,7 +20,7 @@ Your user account is your gateway to Sandpiper.
 1.  **Log In:** Use your credentials to log in to the application.
 2.  **Manage Projects:** Create, edit, and delete **Projects** to organize your work.
 3.  **Join Teams:** Accept invitations to join **Teams** to collaborate with others.
-4.  **Perform Actions:** As a user, you have the ability to perform all the core actions in the app, including uploading **Files**, creating **Prompts**, and initiating **Runs**.
+4.  **Perform Actions:** As a user, you have the ability to perform all the core actions in the app, including uploading **Files**, creating **Prompts**, and initiating **Runs**. You are responsible for de-identifying your data before you upload it.
 
 ## Related Concepts
 

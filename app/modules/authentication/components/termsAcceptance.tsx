@@ -5,6 +5,7 @@ import {
   LockIcon,
   ShieldCheckIcon,
   Trash2Icon,
+  UserCheckIcon,
   XCircleIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -45,6 +46,10 @@ export default function TermsAcceptance({
         </p>
 
         <div className="mb-5 space-y-3">
+          <Highlight icon={<UserCheckIcon className="size-4" />}>
+            You are responsible for de-identifying your data before you upload
+            it
+          </Highlight>
           <Highlight icon={<LockIcon className="size-4" />}>
             AES-256 encryption at rest and in transit on AWS
           </Highlight>

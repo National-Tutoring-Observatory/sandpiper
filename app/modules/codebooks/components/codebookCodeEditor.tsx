@@ -101,6 +101,10 @@ export default function CodebookCodeEditor({
             </Button>
           )}
         </div>
+        <p className="text-muted-foreground text-body">
+          You are responsible for de-identifying any example you copy from your
+          data.
+        </p>
         {code.examples.length === 0 ? (
           <p className="text-muted-foreground text-body">No examples yet.</p>
         ) : (

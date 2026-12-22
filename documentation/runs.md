@@ -40,7 +40,7 @@ Human runs allow you to upload manually annotated data for comparison against LL
 
 1.  **Download a Template:** From a **Run Set**, click "Download Annotation Template" to get a CSV pre-populated with your session data.
 2.  **Annotate Offline:** Fill in the annotation columns in the CSV with your human labels.
-3.  **Upload the CSV:** Navigate to the **Human Annotations** upload page in your run set and upload the completed CSV. Sandpiper will validate the file and create one human run per annotator.
+3.  **Upload the CSV:** You are responsible for de-identifying the CSV before you upload it. Navigate to the **Human Annotations** upload page in your run set and upload the completed CSV. Sandpiper will validate the file and create one human run per annotator.
 
 ### Managing Runs
 

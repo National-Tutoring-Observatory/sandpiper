@@ -69,7 +69,7 @@ const UploadHumanAnnotationsDialog = ({
         <DialogTitle>Upload Human Annotations</DialogTitle>
         <DialogDescription>
           {step === "SELECT"
-            ? "Upload a CSV file containing human-coded annotations. Each annotator in the file will create a separate run."
+            ? "Upload a CSV file containing human-coded annotations. Each annotator in the file will create a separate run. You are responsible for de-identifying the file before you upload it."
             : "Review the analysis below before uploading."}
         </DialogDescription>
       </DialogHeader>

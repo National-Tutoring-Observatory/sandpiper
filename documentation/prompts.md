@@ -22,7 +22,7 @@ You will create and manage prompts within a **Team**.
 ### Creating a Prompt Manually
 
 1.  **Create a New Prompt:** Navigate to the "Prompts" section and click "Create New Prompt."
-2.  **Write Your Instructions:** Write clear and specific instructions for the LLM. You can provide examples to help the model understand your goal.
+2.  **Write Your Instructions:** Write clear and specific instructions for the LLM. You can provide examples to help the model understand your goal. You are responsible for de-identifying any example you copy from your data.
 3.  **Define the Schema:** Use the **Schema** editor to specify the annotation fields the LLM should return (e.g., `praise_detected`, `question_type`). Define the allowed values or codes for each field.
 4.  **Select Annotation Type:** Choose whether this prompt is designed for **Per Utterance** or **Per Session** annotation.
 5.  **Save and Version:** Save your prompt. Any time you make an edit, a new **Prompt Version** is automatically created, preserving your revision history.

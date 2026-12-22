@@ -36,4 +36,4 @@ Each MTM session includes:
 - **[Files](files)** — MTM sessions are imported similarly to uploaded files
 - **[Projects](projects)** — The workspace where MTM sessions are added
 - **[Runs](runs)** — Annotate MTM sessions just like any other data
-- **[De-identification](de-identification)** — How PII is handled in MTM data
+- **[De-identification](de-identification)** — What to remove from your own data before you upload it

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sandpiper - the National Tutoring Observatory's (NTO) React-based web application for analyzing one-on-one tutoring data. The app enables researchers to normalize, de-identify, and automatically annotate tutoring transcripts using large language models (LLMs).
+Sandpiper - the National Tutoring Observatory's (NTO) React-based web application for analyzing one-on-one tutoring data. The app enables researchers to normalize and automatically annotate tutoring transcripts using large language models (LLMs). It does not de-identify them: users are responsible for that before they upload.
 
 **Stack**: TypeScript, React 19, React Router v7 (SSR), Vite 6, Tailwind CSS 4, shadcn/ui, Mongoose, BullMQ, Yarn
 

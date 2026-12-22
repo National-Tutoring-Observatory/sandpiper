@@ -74,8 +74,10 @@ session_002,Student,Hello! I've been practicing.,2
 
 ## How Upload Works
 
+**Before you upload:** You are responsible for de-identifying your data. Sandpiper does not do it for you. The **[De-identification](de-identification)** article lists what to remove.
+
 1. **File Upload:** Drop a `.csv` or `.jsonl` file into a Project. Sandpiper detects the file type and parses it.
-2. **Attribute Mapping:** Sandpiper inspects the first record to map your columns or fields to its canonical schema. If column names match an accepted alias (e.g. `speaker` for `role`), the mapping is applied automatically. The lead role for the conversation is inferred by an LLM from the unique roles in the file.
+2. **Attribute Mapping:** Sandpiper inspects the first record to map your columns or fields to its canonical schema. If column names match an accepted alias (e.g. `speaker` for `role`), the mapping is applied automatically. The lead role for the conversation is inferred by an LLM from the unique roles in the first session you upload.
 3. **Session Splitting:** Utterances are grouped by `session_id` and split into one session per group.
 4. **Conversion:** Each session is converted into the internal transcript JSON structure (described below), with `_id` assigned, utterances ordered by `sequence_id`, and an empty `annotations` array attached to each utterance.
 5. **Ready for Runs:** Once converted, sessions can be added to Run Sets and annotated by LLMs or human raters.

@@ -23,9 +23,10 @@ export function CTASection() {
           The Future of Annotation Research Starts Here
         </h2>
         <p className="mx-auto mb-8 max-w-[560px] text-[1.05rem] text-white/80">
-          Sandpiper is free, open-source, and ready to use. Upload your data,
-          orchestrate AI annotations across multiple models, and get industry
-          standard evaluation metrics &mdash; all in one sitting.
+          Sandpiper is free, open-source, and ready to use. Upload your
+          de-identified data, orchestrate AI annotations across multiple models,
+          and get industry standard evaluation metrics &mdash; all in one
+          sitting.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
