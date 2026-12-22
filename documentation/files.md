@@ -11,7 +11,7 @@ isPublished: true
 
 **Files** are the raw, imported tutoring data you upload to Sandpiper. These are typically transcripts or other forms of text-based data from your research. Upon upload, the application automatically processes each file, converting it into one or more **Sessions** for individual analysis.
 
-Files serve as the source material for all analysis within a **Project**. Sandpiper supports uploading transcript files in JSON format that conform to the **Transcript Format Specification**. Uploaded files are stored securely using the configured storage adapter (local filesystem or AWS S3) and encrypted at rest.
+Files serve as the source material for all analysis within a **Project**. Sandpiper supports uploading transcript files in CSV or JSONL format that conform to the **Transcript Format Specification**. Uploaded files are stored securely using the configured storage adapter (local filesystem or AWS S3) and encrypted at rest.
 
 ## How to use
 
@@ -31,6 +31,6 @@ The primary way to interact with files is through the import process.
 ## Related Concepts
 
 - **[Sessions](sessions)** — The individual tutoring interactions created from files
-- **[Transcripts](transcripts)** — The JSON format specification for file data
+- **[Transcripts](transcripts)** — The CSV and JSONL format specification for file data
 - **[Projects](projects)** — The workspace that contains files
 - **[De-identification](de-identification)** — What to remove from your data before you upload it

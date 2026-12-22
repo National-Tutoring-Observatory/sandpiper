@@ -46,12 +46,12 @@ A single file can contain multiple sessions — utterances are grouped by their 
 
 Sandpiper accepts common alternate column names and maps them automatically:
 
-| Canonical Field | Accepted Aliases         |
-| --------------- | ------------------------ |
-| `session_id`    | `sessionId`, `sessionID` |
-| `role`          | `speaker`                |
-| `content`       | `text`                   |
-| `sequence_id`   | _(no aliases)_           |
+| Canonical Field | Accepted Aliases           |
+| --------------- | -------------------------- |
+| `session_id`    | _(no aliases)_             |
+| `role`          | `speaker`                  |
+| `content`       | `text`                     |
+| `sequence_id`   | `sequenceId`, `sequenceID` |
 
 ### CSV Example
 

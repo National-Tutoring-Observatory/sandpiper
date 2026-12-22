@@ -11,7 +11,7 @@ export function Features() {
       icon: <FileText size={22} />,
       title: "Transcript Ingestion",
       description:
-        "Upload de-identified CSV, JSON, JSONL, or VTT files. Sandpiper normalizes and converts them into structured sessions ready for annotation.",
+        "Upload de-identified CSV or JSONL files. Sandpiper normalizes and converts them into structured sessions ready for annotation.",
     },
     {
       colorTop: "#367181",
