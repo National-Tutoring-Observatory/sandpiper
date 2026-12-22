@@ -13,6 +13,10 @@ Sandpiper is hosted by **Cornell University** and developed by the **National Tu
 
 ## Data Handling
 
+### Your Responsibility for De-identification
+
+You are responsible for de-identifying your data before you upload it. Sandpiper does not find, mask, or remove names or other personal information from the data you upload.
+
 ### Storage and Encryption
 
 Your uploaded data is encrypted at rest and in transit using industry-standard **AES-256 encryption**. The application and all data are hosted securely on **Amazon Web Services (AWS)** infrastructure in the United States.
@@ -51,7 +55,7 @@ Sandpiper is designed with **FERPA-** and **COPPA-eligible** workflows in mind f
 
 ## Related Concepts
 
-- **[De-identification](de-identification)** — How PII is removed from transcripts
+- **[De-identification](de-identification)** — What to remove from your data before you upload it
 - **[Authentication](authentication)** — How your account data is managed
 - **[Teams](teams)** — How team-level data access works
 - **[LLM Providers](llmProviders)** — How the AI Gateway secures LLM calls
