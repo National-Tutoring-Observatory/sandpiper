@@ -1,4 +1,4 @@
-import Markdoc from "@markdoc/markdoc";
+import Markdoc, { type Schema } from "@markdoc/markdoc";
 import fs from "fs";
 import matter from "gray-matter";
 import path from "path";
@@ -10,6 +10,21 @@ interface SupportArticle {
   data: Record<string, unknown>;
   html: string;
 }
+
+const link: Schema = {
+  ...Markdoc.nodes.link,
+  transform(node, config) {
+    const attributes = node.transformAttributes(config);
+    const isOutsideLink = /^https?:/.test(attributes.href);
+    return new Markdoc.Tag(
+      "a",
+      isOutsideLink
+        ? { ...attributes, target: "_blank", rel: "noopener noreferrer" }
+        : attributes,
+      node.transformChildren(config),
+    );
+  },
+};
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAuth({ request });
@@ -30,7 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (Object.keys(data.data).length > 0 && data.data.isPublished) {
       const ast = Markdoc.parse(data.content);
 
-      const content = Markdoc.transform(ast);
+      const content = Markdoc.transform(ast, { nodes: { link } });
 
       const html = Markdoc.renderers.html(content);
 

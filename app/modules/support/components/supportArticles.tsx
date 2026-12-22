@@ -36,7 +36,11 @@ export default function SupportArticles({
           </div>
         )}
         {selectedDocumentId ? (
-          <SupportArticleDetail article={selectedSupportArticle!} />
+          <SupportArticleDetail
+            article={selectedSupportArticle!}
+            supportArticles={supportArticles}
+            onSupportArticleClicked={onSupportArticleClicked}
+          />
         ) : (
           <SupportArticleList
             supportArticles={supportArticles}

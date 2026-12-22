@@ -86,7 +86,7 @@ session_002,Student,Hello! I've been practicing.,2
 
 After conversion, each session is represented as a JSON document. This structure is what annotation runs read from and write to.
 
-The formal schema lives at [`app/lib/schemas/json/transcript.schema.json`](../../app/lib/schemas/json/transcript.schema.json).
+The formal schema lives at [`app/lib/schemas/json/transcript.schema.json`](https://github.com/National-Tutoring-Observatory/sandpiper/blob/main/app/lib/schemas/json/transcript.schema.json).
 
 ### Format
 
