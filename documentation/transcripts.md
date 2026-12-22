@@ -79,7 +79,7 @@ session_002,Student,Hello! I've been practicing.,2
 1. **File Upload:** Drop a `.csv` or `.jsonl` file into a Project. Sandpiper detects the file type and parses it.
 2. **Attribute Mapping:** Sandpiper inspects the first record to map your columns or fields to its canonical schema. If column names match an accepted alias (e.g. `speaker` for `role`), the mapping is applied automatically. The lead role for the conversation is inferred by an LLM from the unique roles in the first session you upload.
 3. **Session Splitting:** Utterances are grouped by `session_id` and split into one session per group.
-4. **Conversion:** Each session is converted into the internal transcript JSON structure (described below), with `_id` assigned, utterances ordered by `sequence_id`, and an empty `annotations` array attached to each utterance.
+4. **Conversion:** Each session is converted into the internal transcript JSON structure (described below), with `_id` assigned, utterances kept in the order they appear in the file, and an empty `annotations` array attached to each utterance.
 5. **Ready for Runs:** Once converted, sessions can be added to Run Sets and annotated by LLMs or human raters.
 
 ## Internal Transcript Structure
@@ -187,7 +187,7 @@ The current upload flow validates transcripts at parse time:
 
 - **CSV:** Rows missing the `session_id` column are rejected with the error `CSV file is missing required "session_id" column`.
 - **JSONL:** Lines that fail to parse as JSON are rejected with a parsing error indicating the bad line. Records without a `session_id` field are rejected.
-- **Attribute Mapping:** If none of the required fields (`role`, `content`, `sequence_id`) or their aliases are present in the file, the mapping step will fail.
+- **Attribute Mapping:** If any of the required fields (`role`, `content`, `sequence_id`) is missing under both its own name and its aliases, the file will fail to convert.
 
 A formal JSON Schema (`transcript.schema.json`) defines the internal transcript structure and is available for validating exported or programmatically-generated session JSON, though it is not currently invoked automatically during the standard upload flow.
 
@@ -202,7 +202,7 @@ Files significantly larger than these guidelines may increase processing time, t
 
 ## File Naming
 
-Use descriptive file names that identify the dataset or session range. The file name (without extension) is used as the session name when only one session is present in the file.
+Use descriptive `session_id` values. The `session_id` is used as the session name, not the name of the file you upload.
 
 Examples: `session_001.csv`, `math_tutoring_20240115.jsonl`
 
